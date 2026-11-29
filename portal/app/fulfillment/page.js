@@ -12,6 +12,8 @@ import { kvGet } from "@/lib/kv";
 import { statusIndex } from "@/lib/status";
 import { listLeads, leadCountsByType, LEAD_TYPES, leadTypeLabel } from "@/lib/leads";
 import { stripeKeyKind } from "@/lib/stripe";
+import { listThreads, threadCounts, getThread, markStaffRead, THREAD_STATUSES } from "@/lib/messages";
+import { staffReply, staffSetStatus } from "@/app/actions/messages";
 import {
   ensureAffiliateTables, suggestCode, commissionState,
   HOLD_DAYS, MIN_PAYOUT_CENTS, PAYOUT_METHODS, COMMISSION_RATE, CUSTOMER_DISCOUNT_CENTS,
@@ -70,7 +72,7 @@ function JourneyBar({ journey }) {
   );
 }
 
-const TABS = [["dashboard", "Dashboard"], ["orders", "Orders"], ["leads", "Leads"], ["campaigns", "Campaigns"], ["affiliates", "Affiliates"]];
+const TABS = [["dashboard", "Dashboard"], ["orders", "Orders"], ["messages", "Messages"], ["leads", "Leads"], ["campaigns", "Campaigns"], ["affiliates", "Affiliates"]];
 
 export default async function Fulfillment({ searchParams }) {
   const ok = (searchParams?.ok || "").toString();
@@ -78,7 +80,9 @@ export default async function Fulfillment({ searchParams }) {
   const tab = (searchParams?.tab || "dashboard").toString();
   const type = (searchParams?.type || "").toString();
   const authed = fulfillAuthed();
-  const title = tab === "orders" ? "Orders" : tab === "leads" ? "Leads" : tab === "campaigns" ? "Campaigns" : tab === "affiliates" ? "Affiliates" : "Dashboard";
+  const msgCounts = authed ? await threadCounts() : { unread: 0 };
+  const thread = (searchParams?.t || "").toString();
+  const title = tab === "orders" ? "Orders" : tab === "messages" ? "Messages" : tab === "leads" ? "Leads" : tab === "campaigns" ? "Campaigns" : tab === "affiliates" ? "Affiliates" : "Dashboard";
 
   return (
     <main className="page">
@@ -99,7 +103,9 @@ export default async function Fulfillment({ searchParams }) {
         {authed && (
           <nav className="ftabs">
             {TABS.map(([k, label]) => (
-              <a key={k} className={`ftab${tab === k ? " on" : ""}`} href={`/fulfillment?tab=${k}`}>{label}</a>
+              <a key={k} className={`ftab${tab === k ? " on" : ""}`} href={`/fulfillment?tab=${k}`}>
+                {label}{k === "messages" && msgCounts.unread > 0 && <span className="ftab-badge">{msgCounts.unread}</span>}
+              </a>
             ))}
           </nav>
         )}
@@ -124,6 +130,8 @@ export default async function Fulfillment({ searchParams }) {
           </div>
         ) : tab === "orders" ? (
           <OrdersView ok={ok} error={error} />
+        ) : tab === "messages" ? (
+          <MessagesView status={type} thread={thread} ok={ok} error={error} />
         ) : tab === "leads" ? (
           <LeadsView type={type} ok={ok} error={error} />
         ) : tab === "campaigns" ? (
@@ -435,6 +443,7 @@ async function DashboardView({ ok, error }) {
   let recentOrders = [];
   try { recentOrders = await sql`select id, customer_name, email, kit_name, amount_total, currency, status, created_at from orders order by created_at desc limit 6`; } catch {}
   const recentLeads = (await listLeads()).slice(0, 6);
+  const mc = await threadCounts();
 
   const card = (n, label, href) => (
     <a className="os-card" href={href} style={{ textDecoration: "none" }}>
@@ -447,6 +456,11 @@ async function DashboardView({ ok, error }) {
       {ok && <div className="alert alert-ok">{ok}</div>}
       {error && <div className="alert alert-error">{error}</div>}
 
+      {mc.open > 0 && (
+        <a className="msg-banner" href="/fulfillment?tab=messages&type=open">
+          <b>{mc.open} message{mc.open === 1 ? "" : "s"} waiting for a reply</b>{mc.unread > 0 ? ` · ${mc.unread} unread` : ""} <span aria-hidden="true">→</span>
+        </a>
+      )}
       <div className="ord-summary">
         {card(ordersByStatus.new || 0, "New — to ship", "/fulfillment?tab=orders")}
         {card(totalOrders, "Total orders", "/fulfillment?tab=orders")}
@@ -488,6 +502,116 @@ async function DashboardView({ ok, error }) {
           )}
         </div>
       </div>
+    </>
+  );
+}
+
+// ── Messages tab: customer questions from the website and the portal ─────────
+function whenMsg(v) {
+  const d = new Date(v);
+  return isNaN(d.getTime()) ? "—" : d.toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/New_York" });
+}
+const MSG_PILL = { open: "p-warn", answered: "p-blue", closed: "p-good" };
+
+async function MessagesView({ status, thread, ok, error }) {
+  const counts = await threadCounts();
+  const id = Number(thread || 0);
+  const t = id ? await getThread(id) : null;
+  if (t && t.unread_staff) await markStaffRead(id);
+
+  if (t) {
+    let orders = [];
+    if (t.email) { try { orders = await sql`select id, kit_name, status, created_at from orders where lower(email)=lower(${t.email}) order by created_at desc limit 5`; } catch {} }
+    return (
+      <>
+        {ok && <div className="alert alert-ok">{ok}</div>}
+        {error && <div className="alert alert-error">{error}</div>}
+        <a className="linkbtn" href="/fulfillment?tab=messages">&larr; All messages</a>
+        <div className="msg-grid">
+          <div className="card msg-thread">
+            <div style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "flex-start", flexWrap: "wrap" }}>
+              <h2 style={{ margin: 0 }}>{t.subject || "Question"}</h2>
+              <span className={`pill ${MSG_PILL[t.status] || ""}`}>{t.status}</span>
+            </div>
+            <div className="msg-list" style={{ marginTop: 14 }}>
+              {t.messages.map((m) => (
+                <div key={m.id} className={`msg ${m.sender === "staff" ? "msg-me" : "msg-staff"}`}>
+                  <div className="msg-who">{m.sender === "staff" ? "You (Sacred Sampling)" : (t.name || t.email || "Customer")} · {whenMsg(m.created_at)}</div>
+                  <div className="msg-body">{m.body}</div>
+                </div>
+              ))}
+            </div>
+            <form action={staffReply} className="msg-form">
+              <input type="hidden" name="thread_id" value={t.id} />
+              <div className="field">
+                <label htmlFor="reply">Reply {t.email ? <span className="muted">(emailed to {t.email})</span> : null}</label>
+                <textarea id="reply" name="body" rows={5} required maxLength={5000} />
+              </div>
+              <button className="btn btn-primary" type="submit">Send Reply</button>
+            </form>
+            <div style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap" }}>
+              {THREAD_STATUSES.filter(([k]) => k !== t.status).map(([k, label]) => (
+                <form key={k} action={staffSetStatus}>
+                  <input type="hidden" name="thread_id" value={t.id} />
+                  <input type="hidden" name="status" value={k} />
+                  <button className="btn btn-ghost btn-sm" type="submit">Mark {label}</button>
+                </form>
+              ))}
+            </div>
+          </div>
+          <div className="card msg-side">
+            <div className="sh">Customer</div>
+            <p><b>{t.name || "—"}</b></p>
+            {t.email && <p className="mono" style={{ fontSize: ".82rem", wordBreak: "break-all" }}><a href={`mailto:${t.email}`}>{t.email}</a></p>}
+            {t.phone && <p>{t.phone}</p>}
+            <p className="muted" style={{ fontSize: ".82rem" }}>From: {t.source === "portal" ? "Customer portal" : `Website${t.source ? ` (${t.source})` : ""}`}{t.user_id ? " · has an account" : ""}</p>
+            {t.sample_id && <p style={{ marginTop: 8 }}>Sample <span className="mono">{t.sample_id}</span></p>}
+            <div className="sh" style={{ marginTop: 14 }}>Recent orders</div>
+            {orders.length ? (
+              <ul className="msg-orders">
+                {orders.map((o) => <li key={o.id}>{o.kit_name || "Order"} · {o.status} · {fmtDate(o.created_at)}</li>)}
+              </ul>
+            ) : <p className="muted" style={{ fontSize: ".85rem" }}>No orders under this email.</p>}
+          </div>
+        </div>
+      </>
+    );
+  }
+
+  const rows = await listThreads(status || undefined);
+  const total = counts.open + counts.answered + counts.closed;
+  const filters = [["", `All (${total})`], ...THREAD_STATUSES.map(([k, label]) => [k, `${label} (${counts[k] || 0})`])];
+  return (
+    <>
+      {ok && <div className="alert alert-ok">{ok}</div>}
+      {error && <div className="alert alert-error">{error}</div>}
+      <nav className="ltabs">
+        {filters.map(([k, label]) => (
+          <a key={k || "all"} className={`ltab${(status || "") === k ? " on" : ""}`} href={`/fulfillment?tab=messages${k ? `&type=${k}` : ""}`}>{label}</a>
+        ))}
+      </nav>
+      {!rows.length ? (
+        <div className="card"><p className="muted">No messages yet. Questions sent from the website&rsquo;s &ldquo;Questions?&rdquo; button and from the customer portal appear here.</p></div>
+      ) : (
+        <div className="card lead-card">
+          <ul className="msg-index">
+            {rows.map((r) => (
+              <li key={r.id} className={r.unread_staff ? "unread" : ""}>
+                <a href={`/fulfillment?tab=messages&t=${r.id}`}>
+                  <span className="mi-top">
+                    <b>{r.name || r.email || "Customer"}</b>
+                    <span className={`pill ${MSG_PILL[r.status] || ""}`}>{r.status}</span>
+                    {r.unread_staff && <span className="mi-new">New</span>}
+                  </span>
+                  <span className="mi-subj">{r.subject || "Question"}{r.sample_id ? ` · ${r.sample_id}` : ""}</span>
+                  <span className="mi-last">{String(r.last_body || "").slice(0, 160)}</span>
+                  <span className="mi-meta">{r.source === "portal" ? "Portal" : "Website"} · {whenMsg(r.updated_at)}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </>
   );
 }

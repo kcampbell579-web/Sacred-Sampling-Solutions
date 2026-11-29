@@ -111,6 +111,7 @@ export default async function Dashboard({ searchParams }) {
                           <a href={k.kit_slug ? `/training/${k.kit_slug}?id=${id}` : `/instructions`}>↻ Training</a>
                           <a href={`/shipping?id=${id}`}>🏷️ UPS label</a>
                           <a href={`/results/${id}`}>📄 Results</a>
+                          <a href={`/messages?new=1&sample=${id}`}>💬 Ask</a>
                         </div>
                       </div>
                     );
