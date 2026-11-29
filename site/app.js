@@ -277,7 +277,7 @@
     panel.setAttribute('aria-label', 'Help');
     panel.hidden = true;
     panel.innerHTML =
-      '<div class="help-head"><div><b>How can we help?</b><span>Tap a question, or request a call.</span></div>' +
+      '<div class="help-head"><div><b>How can we help?</b><span>Tap a question, send us a message, or request a call.</span></div>' +
       '<button type="button" class="help-x" aria-label="Close help">&times;</button></div>' +
       '<div class="help-body">' +
         '<div class="help-faq">' +
@@ -287,6 +287,16 @@
             '<div class="help-a">' + q[1] + '</div></div>';
         }).join('') +
         '</div>' +
+        '<form class="help-msgform" hidden novalidate>' +
+          '<a class="help-back" href="#">&larr; Back to questions</a>' +
+          '<p class="help-formlead">Send us your question &mdash; we&rsquo;ll reply by email.</p>' +
+          '<input name="name" type="text" placeholder="Your name" autocomplete="name" required>' +
+          '<input name="email" type="email" inputmode="email" placeholder="Email" autocomplete="email" required>' +
+          '<textarea name="message" rows="4" placeholder="Your question" required maxlength="5000"></textarea>' +
+          '<input name="website" type="text" tabindex="-1" autocomplete="off" aria-hidden="true" class="help-hp">' +
+          '<div class="help-err" hidden>Please add your name, a valid email and your question.</div>' +
+          '<button type="submit" class="btn btn-primary btn-block">Send Message</button>' +
+        '</form>' +
         '<form class="help-callform" hidden novalidate>' +
           '<a class="help-back" href="#">&larr; Back to questions</a>' +
           '<p class="help-formlead">Leave your number and a good time — we’ll call you back.</p>' +
@@ -298,7 +308,7 @@
           '<button type="submit" class="btn btn-primary btn-block">Request my call</button>' +
         '</form>' +
       '</div>' +
-      '<div class="help-foot"><button type="button" class="help-callbtn">📞 Request a call</button>' +
+      '<div class="help-foot"><button type="button" class="help-msgbtn">✉️ Send a Message</button><button type="button" class="help-callbtn">📞 Request a Call</button>' +
       '<a class="help-email" href="mailto:info@sacredsamplingsolutions.com">or email us</a></div>';
 
     document.body.appendChild(fab);
@@ -307,6 +317,7 @@
     var body = panel.querySelector('.help-body');
     var faq = panel.querySelector('.help-faq');
     var form = panel.querySelector('.help-callform');
+    var mform = panel.querySelector('.help-msgform');
     var foot = panel.querySelector('.help-foot');
 
     var hideTimer = null;
@@ -346,9 +357,48 @@
     });
 
     // Swap to the call-back form and back
-    function showForm(on) { faq.hidden = on; foot.hidden = on; form.hidden = !on; }
-    panel.querySelector('.help-callbtn').addEventListener('click', function () { showForm(true); });
-    panel.querySelector('.help-back').addEventListener('click', function (e) { e.preventDefault(); showForm(false); });
+    // Show one view at a time: the FAQ list (null), the call form, or the message form.
+    function showView(which) {
+      faq.hidden = !!which; foot.hidden = !!which;
+      form.hidden = which !== form; mform.hidden = which !== mform;
+      if (which) { var f = which.querySelector('input'); if (f) f.focus(); }
+    }
+    function showForm(on) { showView(on ? form : null); }
+    panel.querySelector('.help-callbtn').addEventListener('click', function () { showView(form); });
+    panel.querySelector('.help-msgbtn').addEventListener('click', function () { showView(mform); });
+    [].forEach.call(panel.querySelectorAll('.help-back'), function (a) {
+      a.addEventListener('click', function (e) { e.preventDefault(); showView(null); });
+    });
+
+    // "Send a Message" → Fulfillment → Messages in the portal (and an email to the owner).
+    mform.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var name = mform.elements['name'].value.trim(), email = mform.email.value.trim(), msg = mform.message.value.trim();
+      var err = mform.querySelector('.help-err');
+      if (!name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || msg.length < 2) { err.textContent = 'Please add your name, a valid email and your question.'; err.hidden = false; return; }
+      err.hidden = true;
+      var btn = mform.querySelector('button[type=submit]');
+      btn.disabled = true; btn.textContent = 'Sending…';
+      fetch('https://app.sacredsamplingsolutions.com/api/message', {
+        method: 'POST', headers: { 'Content-Type': 'text/plain' },
+        body: JSON.stringify({ name: name, email: email, message: msg, website: mform.website.value, page: location.pathname })
+      }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok && j.ok, j: j }; }); })
+        .then(function (res) {
+          if (!res.ok) throw new Error((res.j && res.j.error) || 'failed');
+          try { localStorage.setItem('sss_lead', email); } catch (x) {}
+          if (window.gtag) window.gtag('event', 'generate_lead', { event_label: 'message' });
+          if (window.fbq) window.fbq('track', 'Lead', { content_name: 'message' });
+          body.innerHTML = '<div class="help-done"><div class="help-done-ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg></div>' +
+            '<b>Thanks, ' + name.split(' ')[0].replace(/[<>&"]/g, '') + '!</b><p>Your message is in. We&rsquo;ll reply to you by email.</p></div>';
+          foot.hidden = true;
+        })
+        .catch(function (x) {
+          btn.disabled = false; btn.textContent = 'Send Message';
+          err.innerHTML = (x && x.message && x.message !== 'failed' && x.message !== 'Failed to fetch' ? String(x.message).replace(/[<>&]/g, '') + ' ' : 'We couldn&rsquo;t send that. ') +
+            'You can also email <a href="mailto:support@sacredsamplingsolutions.com">support@sacredsamplingsolutions.com</a>.';
+          err.hidden = false;
+        });
+    });
 
     form.addEventListener('submit', function (e) {
       e.preventDefault();
