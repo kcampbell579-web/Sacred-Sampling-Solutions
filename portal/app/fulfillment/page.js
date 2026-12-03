@@ -15,6 +15,8 @@ import { stripeKeyKind } from "@/lib/stripe";
 import { listThreads, threadCounts, getThread, markStaffRead, THREAD_STATUSES } from "@/lib/messages";
 import { staffReply, staffSetStatus } from "@/app/actions/messages";
 import { listSamples, sampleCounts, SAMPLE_FILTERS } from "@/lib/samples";
+import { deleteSampleId } from "@/app/actions/labels";
+import ConfirmButton from "@/components/ConfirmButton";
 import {
   ensureAffiliateTables, suggestCode, commissionState,
   HOLD_DAYS, MIN_PAYOUT_CENTS, PAYOUT_METHODS, COMMISSION_RATE, CUSTOMER_DISCOUNT_CENTS,
@@ -133,7 +135,7 @@ export default async function Fulfillment({ searchParams }) {
         ) : tab === "orders" ? (
           <OrdersView ok={ok} error={error} />
         ) : tab === "samples" ? (
-          <SamplesView filter={type} q={q} />
+          <SamplesView filter={type} q={q} ok={ok} error={error} />
         ) : tab === "messages" ? (
           <MessagesView status={type} thread={thread} ok={ok} error={error} />
         ) : tab === "leads" ? (
@@ -511,14 +513,17 @@ async function DashboardView({ ok, error }) {
 }
 
 // ── Samples tab: every Sample ID issued on labels or registered by a customer ─
-async function SamplesView({ filter, q }) {
+async function SamplesView({ filter, q, ok, error }) {
   const counts = await sampleCounts();
   const rows = await listSamples({ filter, q });
   const qs = (f) => `/fulfillment?tab=samples${f ? `&type=${f}` : ""}${q ? `&q=${encodeURIComponent(q)}` : ""}`;
   const csv = `/fulfillment/samples-csv?${new URLSearchParams({ ...(filter ? { type: filter } : {}), ...(q ? { q } : {}) }).toString()}`;
   const label = { "": `All (${counts.all})`, used: `Used (${counts.used})`, unused: `Not yet registered (${counts.unused})` };
+  const here = qs(filter);
   return (
     <>
+      {ok && <div className="alert alert-ok">{ok}</div>}
+      {error && <div className="alert alert-error">{error}</div>}
       <div className="smp-bar">
         <nav className="ltabs" style={{ marginBottom: 0 }}>
           {SAMPLE_FILTERS.map(([k]) => (
@@ -538,7 +543,7 @@ async function SamplesView({ filter, q }) {
       ) : (
         <div className="card lead-card smp-card">
           <table className="leadtable smp-table">
-            <thead><tr><th>Sample ID</th><th>Kit</th><th>Used</th><th>Customer</th><th>Status</th><th>Issued</th><th>Registered</th><th>Return tracking</th></tr></thead>
+            <thead><tr><th>Sample ID</th><th>Kit</th><th>Used</th><th>Customer</th><th>Status</th><th>Issued</th><th>Registered</th><th>Return tracking</th><th><span className="sr-only">Actions</span></th></tr></thead>
             <tbody>
               {rows.map((r) => (
                 <tr key={r.sample_id}>
@@ -550,6 +555,17 @@ async function SamplesView({ filter, q }) {
                   <td>{fmtDate(r.issued_at)}</td>
                   <td>{fmtDate(r.registered_at)}</td>
                   <td>{r.tracking_number ? <TrackLink number={r.tracking_number} /> : "—"}</td>
+                  <td>
+                    {r.used ? (
+                      <span className="smp-locked" title="Registered by a customer, so it can't be deleted">—</span>
+                    ) : (
+                      <form action={deleteSampleId}>
+                        <input type="hidden" name="sample_id" value={r.sample_id} />
+                        <input type="hidden" name="return_to" value={here} />
+                        <ConfirmButton className="btn-del" message={`Delete ${r.sample_id}? This can't be undone.`}>Delete</ConfirmButton>
+                      </form>
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>

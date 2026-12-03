@@ -3,7 +3,8 @@ import { sql } from "@/lib/db";
 import { fulfillConfigured, fulfillAuthed } from "@/lib/fulfillauth";
 import { KIT_TYPES } from "@/lib/catalog";
 import { cocPublicUrl } from "@/lib/coc";
-import { mintLabels } from "@/app/actions/labels";
+import { mintLabels, deleteBatch } from "@/app/actions/labels";
+import ConfirmButton from "@/components/ConfirmButton";
 import PrintButton from "./PrintButton";
 
 export const dynamic = "force-dynamic";
@@ -59,6 +60,7 @@ const Droplet = () => (
 export default async function LabelsPage({ searchParams }) {
   const batch = (searchParams?.batch || "").toString();
   const error = (searchParams?.error || "").toString();
+  const ok = (searchParams?.ok || "").toString();
 
   if (!fulfillConfigured() || !fulfillAuthed()) {
     return (
@@ -105,6 +107,7 @@ export default async function LabelsPage({ searchParams }) {
           </div>
 
           {error && <div className="alert alert-error">{error}</div>}
+          {ok && <div className="alert alert-ok">{ok}</div>}
 
           {!labels.length && (
             <>
@@ -210,16 +213,25 @@ async function RecentBatches() {
   return (
     <div className="card" style={{ maxWidth: 560, marginTop: 18 }}>
       <div className="section-row"><div className="sh">Recent batches</div></div>
-      <p className="muted" style={{ fontSize: ".85rem", marginBottom: 10 }}>Re-open any batch to view or re-print its labels.</p>
+      <p className="muted" style={{ fontSize: ".85rem", marginBottom: 10 }}>Re-open any batch to view or re-print its labels. Delete removes the batch&rsquo;s unused numbers; any a customer already registered are kept.</p>
       <div className="dash-list">
         {rows.map((b) => (
-          <a className="dash-row" key={b.batch} href={`/fulfillment/labels?batch=${encodeURIComponent(b.batch)}`} style={{ textDecoration: "none" }}>
-            <div>
-              <div className="dr-main">{(KIT_TYPES[b.kit_code]?.title || b.kit_code)} · {b.n} label{b.n === 1 ? "" : "s"}</div>
-              <div className="dr-sub mono">{b.first_id}{b.last_id !== b.first_id ? ` – ${b.last_id}` : ""}</div>
-            </div>
-            <div className="dr-right"><span className="dr-sub">{d(b.created)}</span><span className="dr-sub">Open →</span></div>
-          </a>
+          <div className="batch-row" key={b.batch}>
+            <a className="dash-row" href={`/fulfillment/labels?batch=${encodeURIComponent(b.batch)}`} style={{ textDecoration: "none", flex: 1 }}>
+              <div>
+                <div className="dr-main">{(KIT_TYPES[b.kit_code]?.title || b.kit_code)} · {b.n} label{b.n === 1 ? "" : "s"}</div>
+                <div className="dr-sub mono">{b.first_id}{b.last_id !== b.first_id ? ` – ${b.last_id}` : ""}</div>
+              </div>
+              <div className="dr-right"><span className="dr-sub">{d(b.created)}</span><span className="dr-sub">Open →</span></div>
+            </a>
+            <form action={deleteBatch}>
+              <input type="hidden" name="batch" value={b.batch} />
+              <ConfirmButton className="btn-del" title="Delete this batch"
+                message={`Delete this batch (${b.first_id}${b.last_id !== b.first_id ? " – " + b.last_id : ""})? Numbers a customer already registered are kept. This can't be undone.`}>
+                Delete
+              </ConfirmButton>
+            </form>
+          </div>
         ))}
       </div>
     </div>
