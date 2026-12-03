@@ -14,6 +14,7 @@ import { listLeads, leadCountsByType, LEAD_TYPES, leadTypeLabel } from "@/lib/le
 import { stripeKeyKind } from "@/lib/stripe";
 import { listThreads, threadCounts, getThread, markStaffRead, THREAD_STATUSES } from "@/lib/messages";
 import { staffReply, staffSetStatus } from "@/app/actions/messages";
+import { listSamples, sampleCounts, SAMPLE_FILTERS } from "@/lib/samples";
 import {
   ensureAffiliateTables, suggestCode, commissionState,
   HOLD_DAYS, MIN_PAYOUT_CENTS, PAYOUT_METHODS, COMMISSION_RATE, CUSTOMER_DISCOUNT_CENTS,
@@ -72,7 +73,7 @@ function JourneyBar({ journey }) {
   );
 }
 
-const TABS = [["dashboard", "Dashboard"], ["orders", "Orders"], ["messages", "Messages"], ["leads", "Leads"], ["campaigns", "Campaigns"], ["affiliates", "Affiliates"]];
+const TABS = [["dashboard", "Dashboard"], ["orders", "Orders"], ["samples", "Samples"], ["messages", "Messages"], ["leads", "Leads"], ["campaigns", "Campaigns"], ["affiliates", "Affiliates"]];
 
 export default async function Fulfillment({ searchParams }) {
   const ok = (searchParams?.ok || "").toString();
@@ -82,7 +83,8 @@ export default async function Fulfillment({ searchParams }) {
   const authed = fulfillAuthed();
   const msgCounts = authed ? await threadCounts() : { unread: 0 };
   const thread = (searchParams?.t || "").toString();
-  const title = tab === "orders" ? "Orders" : tab === "messages" ? "Messages" : tab === "leads" ? "Leads" : tab === "campaigns" ? "Campaigns" : tab === "affiliates" ? "Affiliates" : "Dashboard";
+  const q = (searchParams?.q || "").toString();
+  const title = tab === "orders" ? "Orders" : tab === "samples" ? "Sample Numbers" : tab === "messages" ? "Messages" : tab === "leads" ? "Leads" : tab === "campaigns" ? "Campaigns" : tab === "affiliates" ? "Affiliates" : "Dashboard";
 
   return (
     <main className="page">
@@ -130,6 +132,8 @@ export default async function Fulfillment({ searchParams }) {
           </div>
         ) : tab === "orders" ? (
           <OrdersView ok={ok} error={error} />
+        ) : tab === "samples" ? (
+          <SamplesView filter={type} q={q} />
         ) : tab === "messages" ? (
           <MessagesView status={type} thread={thread} ok={ok} error={error} />
         ) : tab === "leads" ? (
@@ -502,6 +506,59 @@ async function DashboardView({ ok, error }) {
           )}
         </div>
       </div>
+    </>
+  );
+}
+
+// ── Samples tab: every Sample ID issued on labels or registered by a customer ─
+async function SamplesView({ filter, q }) {
+  const counts = await sampleCounts();
+  const rows = await listSamples({ filter, q });
+  const qs = (f) => `/fulfillment?tab=samples${f ? `&type=${f}` : ""}${q ? `&q=${encodeURIComponent(q)}` : ""}`;
+  const csv = `/fulfillment/samples-csv?${new URLSearchParams({ ...(filter ? { type: filter } : {}), ...(q ? { q } : {}) }).toString()}`;
+  const label = { "": `All (${counts.all})`, used: `Used (${counts.used})`, unused: `Not yet registered (${counts.unused})` };
+  return (
+    <>
+      <div className="smp-bar">
+        <nav className="ltabs" style={{ marginBottom: 0 }}>
+          {SAMPLE_FILTERS.map(([k]) => (
+            <a key={k || "all"} className={`ltab${(filter || "") === k ? " on" : ""}`} href={qs(k)}>{label[k]}</a>
+          ))}
+        </nav>
+        <form className="smp-search" action="/fulfillment" method="get">
+          <input type="hidden" name="tab" value="samples" />
+          {filter && <input type="hidden" name="type" value={filter} />}
+          <input type="search" name="q" defaultValue={q} placeholder="Search sample ID, name or email" aria-label="Search samples" />
+          <button className="btn btn-ghost btn-sm" type="submit">Search</button>
+        </form>
+        <a className="btn btn-ghost btn-sm" href={csv}>Download CSV</a>
+      </div>
+      {!rows.length ? (
+        <div className="card"><p className="muted">{q ? `No sample numbers match “${q}”.` : "No sample numbers yet. They appear here when you print QR labels or a customer registers a kit."}</p></div>
+      ) : (
+        <div className="card lead-card smp-card">
+          <table className="leadtable smp-table">
+            <thead><tr><th>Sample ID</th><th>Kit</th><th>Used</th><th>Customer</th><th>Status</th><th>Issued</th><th>Registered</th><th>Return tracking</th></tr></thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.sample_id}>
+                  <td className="mono">{r.sample_id}</td>
+                  <td>{r.kit_panel || r.kit_code || "—"}</td>
+                  <td>{r.used ? <span className="pill p-good">Used</span> : <span className="pill smp-unused">Unused</span>}</td>
+                  <td>{r.customer_name || "—"}{r.email ? <div className="mono smp-email">{r.email}</div> : null}</td>
+                  <td>{r.status || "—"}</td>
+                  <td>{fmtDate(r.issued_at)}</td>
+                  <td>{fmtDate(r.registered_at)}</td>
+                  <td>{r.tracking_number ? <TrackLink number={r.tracking_number} /> : "—"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <p className="muted" style={{ fontSize: ".82rem", marginTop: 10 }}>
+        &ldquo;Issued&rdquo; is when the ID was printed on a QR label sheet; &ldquo;Registered&rdquo; is when a customer activated it. IDs used before label printing existed show only a registered date.
+      </p>
     </>
   );
 }
