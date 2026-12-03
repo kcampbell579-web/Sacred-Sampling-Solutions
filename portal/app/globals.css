@@ -509,3 +509,10 @@ p{margin:0}
 .smp-table td:nth-child(4){white-space:normal;min-width:160px}
 .smp-email{font-size:.75rem;color:var(--ink-3)}
 .smp-unused{background:#eceff4;color:#5b6675}
+.btn-del{background:none;border:1px solid #f1c4c0;color:#b42318;border-radius:8px;padding:5px 10px;font:inherit;font-size:.8rem;font-weight:600;cursor:pointer;white-space:nowrap}
+.btn-del:hover{background:#fef3f2;border-color:#e59c95}
+.btn-del:focus-visible{outline:3px solid #2C94FC;outline-offset:2px}
+.batch-row{display:flex;align-items:center;gap:10px}
+.batch-row form{flex:none}
+.smp-locked{color:var(--ink-3)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}

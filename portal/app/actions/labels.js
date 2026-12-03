@@ -43,3 +43,36 @@ export async function mintLabels(formData) {
 
   redirect(`/fulfillment/labels?batch=${encodeURIComponent(batch)}`);
 }
+
+// ── Delete printed Sample IDs ───────────────────────────────────────────────
+// Only IDs no customer has registered can be deleted. Registered IDs carry the
+// customer's registration, chain of custody and results, so they are skipped.
+// Deleted numbers are not reused; the sequence keeps counting up.
+const back = (to, kind, msg) => redirect(`${to}${to.includes("?") ? "&" : "?"}${kind}=${encodeURIComponent(msg)}`);
+const safeReturn = (v, fallback) => (typeof v === "string" && v.startsWith("/fulfillment") ? v : fallback);
+
+export async function deleteSampleId(formData) {
+  if (!fulfillAuthed()) redirect("/fulfillment");
+  const sid = (formData.get("sample_id") || "").toString().trim().toUpperCase();
+  const to = safeReturn((formData.get("return_to") || "").toString(), "/fulfillment?tab=samples");
+  if (!sid) back(to, "error", "No sample ID given.");
+  const reg = await sql`select 1 from sample_registrations where sample_id=${sid}`;
+  if (reg.length) back(to, "error", `${sid} is registered by a customer, so it can't be deleted here.`);
+  const del = await sql`delete from issued_sample_ids where sample_id=${sid} returning sample_id`;
+  back(to, del.length ? "ok" : "error", del.length ? `Deleted ${sid}.` : `${sid} wasn't found.`);
+}
+
+export async function deleteBatch(formData) {
+  if (!fulfillAuthed()) redirect("/fulfillment");
+  const batch = (formData.get("batch") || "").toString();
+  if (!batch) back("/fulfillment/labels", "error", "No batch given.");
+  const del = await sql`
+    delete from issued_sample_ids i
+    where i.batch=${batch}
+      and not exists (select 1 from sample_registrations r where r.sample_id=i.sample_id)
+    returning sample_id`;
+  const kept = await sql`select sample_id from issued_sample_ids where batch=${batch} order by sample_id`;
+  const msg = `Deleted ${del.length} label${del.length === 1 ? "" : "s"}.` +
+    (kept.length ? ` Kept ${kept.length} already registered by customers: ${kept.map((r) => r.sample_id).join(", ")}.` : "");
+  back("/fulfillment/labels", "ok", msg);
+}
