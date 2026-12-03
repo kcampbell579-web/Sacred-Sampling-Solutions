@@ -12,6 +12,11 @@ export const LEAD_TYPES = [
 export const LEAD_TYPE_KEYS = LEAD_TYPES.map(([k]) => k);
 export const leadTypeLabel = (t) => (LEAD_TYPES.find(([k]) => k === t) || [t, t])[1];
 
+// Test/QA submissions (reserved example domains) are never real customers:
+// they are not saved, and any already saved are cleared out.
+const TEST_EMAIL_PATTERN = "@(example\\.(com|org|net)|[^@[:space:]]+\\.(test|invalid|example))$";
+export const isTestEmail = (e) => /@(example\.(com|org|net)|[^@\s]+\.(test|invalid|example))$/i.test(String(e || "").trim());
+
 export async function ensureLeadsTable() {
   try {
     await sql`create table if not exists leads (
@@ -26,9 +31,13 @@ export async function ensureLeadsTable() {
       meta       text,
       created_at timestamptz not null default now())`;
   } catch {}
+  try {
+    await sql`delete from leads where email ~* ${TEST_EMAIL_PATTERN}`;
+  } catch {}
 }
 
 export async function insertLead(l) {
+  if (isTestEmail(l.email)) return;
   await ensureLeadsTable();
   const type = LEAD_TYPE_KEYS.includes(l.type) ? l.type : "inquiry";
   await sql`

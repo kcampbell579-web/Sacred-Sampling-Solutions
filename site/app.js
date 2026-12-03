@@ -261,7 +261,7 @@
       ['Which test do I need?', 'Take the 60-second quiz and we’ll match you, or start from your situation. <a href="/quiz">Find my test &rarr;</a>'],
       ['Is it hard to collect the sample?', 'No — every kit includes simple, step-by-step instructions, and most samples take just a few minutes.'],
       ['What does shipping cost?', 'Return shipping is free — a prepaid label is in every kit. <a href="/shipping">Shipping policy &rarr;</a>'],
-      ['Can I use results for real estate or a dispute?', 'Yes — every sample carries a documented chain of custody, so the results are defensible.'],
+      ['Can I use results for real estate or a dispute?', 'Every sample carries a documented chain of custody. Requirements vary, so if you would like to confirm for your exact situation, <a href="mailto:support@sacredsamplingsolutions.com?subject=Using%20results%20for%20real%20estate%20or%20a%20dispute">message an expert here &rarr;</a>'],
       ['Do you sell filters or treatment?', 'No. We’re independent — we only test, so a result never doubles as a sales pitch.']
     ];
 
