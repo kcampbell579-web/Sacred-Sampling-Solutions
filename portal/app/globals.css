@@ -499,3 +499,13 @@ p{margin:0}
 .msg-form{margin-top:16px}
 .field textarea{resize:vertical;min-height:90px}
 @media (max-width:560px){.msg{max-width:100%}}
+
+/* ── Samples tab ─────────────────────────────────────────────────────── */
+.smp-bar{display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap;margin-bottom:14px}
+.smp-search{display:flex;gap:6px;flex:1 1 260px;max-width:420px}
+.smp-search input{flex:1;min-width:0;padding:7px 10px;border:1px solid var(--line-strong,#cfd8e6);border-radius:8px;font:inherit;font-size:.9rem}
+.smp-card{overflow-x:auto}
+.smp-table td{white-space:nowrap}
+.smp-table td:nth-child(4){white-space:normal;min-width:160px}
+.smp-email{font-size:.75rem;color:var(--ink-3)}
+.smp-unused{background:#eceff4;color:#5b6675}
