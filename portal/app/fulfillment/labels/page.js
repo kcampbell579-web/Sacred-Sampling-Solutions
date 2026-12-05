@@ -43,7 +43,14 @@ const PRINT_CSS = `
 .ql-idlabel { font-size: 7pt; color: #5b6b82; font-weight: 700; }
 .ql-id { font-family: ui-monospace, Menlo, Consolas, "Courier New", monospace; font-weight: 800; font-size: 13pt; color: #0b1b3a; margin-top: 0.02in; letter-spacing: -0.2px; white-space: nowrap; }
 .ql-note { font-size: 6.5pt; color: #5b6b82; margin-top: 0.05in; line-height: 1.2; }
+/* Box seals: 2in round stickers (12 per Letter sheet, 3 x 4), one per label. */
+.seal-head { margin: 26px 0 8px; font-weight: 700; color: #0b1b3a; }
+.seal-page { display: grid; grid-template-columns: repeat(3, 2in); gap: 0.5in; margin-bottom: 18px; }
+.seal { width: 2in; height: 2in; display: block; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1px #d6deea; break-inside: avoid; page-break-inside: avoid; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 @media print {
+  .seal-head { display: none !important; }
+  .seal-page { break-before: page; page-break-before: always; padding: 0.25in 0 0 0.59375in; margin: 0; }
+  .seal { box-shadow: none; }
   .ql-noprint { display: none !important; }
   @page { size: letter; margin: 0.5in 0.15625in; }
   html, body { background: #fff !important; margin: 0 !important; }
@@ -56,6 +63,32 @@ const PRINT_CSS = `
 `;
 
 const LOGO = "https://www.sacredsamplingsolutions.com/assets/logo.png";
+const ICON_SRC = "https://www.sacredsamplingsolutions.com/assets/logo-color.png"; // 4000x1500; the flask icon sits at x 150-890, y 220-1340
+
+// Round "Sample Return Seal" sticker for the shipping box, one per Sample ID.
+function BoxSeal({ sampleId }) {
+  const top = `seal-top-${sampleId}`;
+  const bot = `seal-bot-${sampleId}`;
+  return (
+    <svg className="seal" viewBox="0 0 200 200" role="img" aria-label={`Sample return seal ${sampleId}`}>
+      <defs>
+        <path id={top} d="M 27 100 A 73 73 0 0 1 173 100" />
+        <path id={bot} d="M 16 100 A 84 84 0 0 0 184 100" />
+      </defs>
+      <circle cx="100" cy="100" r="97" fill="#fff" stroke="#d6deea" strokeWidth="1" strokeDasharray="2 3" />
+      <text fill="#d92d20" fontFamily="Arial, Helvetica, sans-serif" fontWeight="800" fontSize="16.5" letterSpacing="0.3">
+        <textPath href={`#${top}`} startOffset="50%" textAnchor="middle">SAMPLE RETURN SEAL</textPath>
+      </text>
+      <svg x="67" y="38" width="66" height="98" viewBox="150 220 740 1120" preserveAspectRatio="xMidYMid meet">
+        <image href={ICON_SRC} x="0" y="0" width="4000" height="1500" />
+      </svg>
+      <text x="100" y="150" textAnchor="middle" fill="#0b1b3a" fontFamily="ui-monospace, Menlo, Consolas, 'Courier New', monospace" fontWeight="700" fontSize="10">{sampleId}</text>
+      <text fill="#0b1b3a" fontFamily="Arial, Helvetica, sans-serif" fontSize="11">
+        <textPath href={`#${bot}`} startOffset="50%" textAnchor="middle">Seal Box After Sampling</textPath>
+      </text>
+    </svg>
+  );
+}
 
 export default async function LabelsPage({ searchParams }) {
   const batch = (searchParams?.batch || "").toString();
@@ -151,7 +184,7 @@ export default async function LabelsPage({ searchParams }) {
                   </div>
                 )}
                 <div className="muted" style={{ fontSize: ".82rem", marginTop: 6 }}>
-                  Prints on Avery 5163 / 8163 sheets (4&Prime; &times; 2&Prime;, 10 per page). In the print window choose <b>Scale: 100%</b> and <b>Margins: Default</b>.
+                  Labels print on Avery 5163 / 8163 sheets (4&Prime; &times; 2&Prime;, 10 per page). A matching box seal for each label prints on the following page(s), on 2&Prime; round stickers (12 per page). In the print window choose <b>Scale: 100%</b> and <b>Margins: Default</b>.
                 </div>
               </div>
               <div style={{ display: "flex", gap: 8 }}>
@@ -191,6 +224,16 @@ export default async function LabelsPage({ searchParams }) {
               </div>
             ))}
           </div>
+        )}
+        {!!labels.length && (
+          <>
+            <div className="seal-head ql-noprint">Box seals &middot; one per kit (prints on the next page)</div>
+            {Array.from({ length: Math.ceil(labels.length / 12) }, (_, p) => (
+              <div className="seal-page" key={p}>
+                {labels.slice(p * 12, p * 12 + 12).map((l) => <BoxSeal key={l.sampleId} sampleId={l.sampleId} />)}
+              </div>
+            ))}
+          </>
         )}
       </div>
     </main>
