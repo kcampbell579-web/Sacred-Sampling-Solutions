@@ -1,5 +1,7 @@
 import { sql } from "@/lib/db";
 import { fulfillConfigured, fulfillAuthed } from "@/lib/fulfillauth";
+import { sendTestEmail } from "@/app/actions/fulfill";
+import { recentEmailFailures } from "@/lib/email/log";
 import { fulfillLogin, fulfillLogout, setOrderStatus, saveOutboundTracking, saveReturnTracking, markReceivedByLab, fulfillAttachResult, buyOutboundLabel, refreshTracking } from "@/app/actions/fulfill";
 import { getTrackingMany, cleanTracking, carrierFor } from "@/lib/tracking";
 import { buildJourney } from "@/lib/journey";
@@ -450,6 +452,8 @@ async function DashboardView({ ok, error }) {
   try { recentOrders = await sql`select id, customer_name, email, kit_name, amount_total, currency, status, created_at from orders order by created_at desc limit 6`; } catch {}
   const recentLeads = (await listLeads()).slice(0, 6);
   const mc = await threadCounts();
+  const emailFails = await recentEmailFailures(7);
+  const resendSet = !!process.env.RESEND_API_KEY;
 
   const card = (n, label, href) => (
     <a className="os-card" href={href} style={{ textDecoration: "none" }}>
@@ -462,6 +466,28 @@ async function DashboardView({ ok, error }) {
       {ok && <div className="alert alert-ok">{ok}</div>}
       {error && <div className="alert alert-error">{error}</div>}
 
+      <div className={`card email-health${emailFails.length || !resendSet ? " bad" : ""}`}>
+        <div className="eh-row">
+          <div>
+            <div className="sh">Email delivery</div>
+            <p className="muted" style={{ fontSize: ".86rem", margin: "4px 0 0" }}>
+              {!resendSet
+                ? "RESEND_API_KEY is not set in Vercel (portal project), so no customer emails are being sent."
+                : emailFails.length
+                  ? `${emailFails.length} email${emailFails.length === 1 ? "" : "s"} failed in the last 7 days. Latest reason below.`
+                  : "No failed emails in the last 7 days. Password resets, account setup and replies are going out."}
+            </p>
+          </div>
+          <form action={sendTestEmail}><button className="btn btn-ghost btn-sm" type="submit">Send Test Email</button></form>
+        </div>
+        {emailFails.length > 0 && (
+          <ul className="eh-list">
+            {emailFails.slice(0, 5).map((f) => (
+              <li key={f.id}><b>{f.kind || "email"}</b> to <span className="mono">{f.to_email || "—"}</span> · {fmtDate(f.created_at)} · {f.status ? `HTTP ${f.status}: ` : ""}{f.error}</li>
+            ))}
+          </ul>
+        )}
+      </div>
       {mc.open > 0 && (
         <a className="msg-banner" href="/fulfillment?tab=messages&type=open">
           <b>{mc.open} message{mc.open === 1 ? "" : "s"} waiting for a reply</b>{mc.unread > 0 ? ` · ${mc.unread} unread` : ""} <span aria-hidden="true">→</span>
