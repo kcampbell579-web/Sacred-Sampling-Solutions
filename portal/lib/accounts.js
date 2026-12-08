@@ -4,11 +4,21 @@
 import { sql } from "@/lib/db";
 import { hashPassword } from "@/lib/auth";
 import { randomBytes } from "crypto";
+import { sendViaResend, logEmailFailure } from "@/lib/email/log";
 
 const PORTAL_BASE = process.env.PORTAL_BASE_URL || "https://app.sacredsamplingsolutions.com";
 
 // Create a one-time password-set token for a user (default 14-day expiry).
+export async function ensurePasswordResets() {
+  await sql`create table if not exists password_resets (
+    token      text primary key,
+    user_id    bigint not null references users(id) on delete cascade,
+    expires_at timestamptz not null,
+    created_at timestamptz not null default now())`;
+}
+
 export async function createPasswordToken(userId, days = 14) {
+  await ensurePasswordResets();
   const token = randomBytes(32).toString("hex");
   const expires = new Date(Date.now() + days * 86400000).toISOString();
   await sql`insert into password_resets (token, user_id, expires_at) values (${token}, ${userId}, ${expires})`;
@@ -32,13 +42,11 @@ export async function ensureAccountForEmail({ email, name, phone }) {
   return { userId: rows[0].id, isNew: true, token };
 }
 
-// Email the welcome / set-password link via Resend. No-ops without RESEND_API_KEY.
+// Email the welcome / set-password link via Resend. Failures are logged (Fulfillment → Dashboard).
 export async function sendWelcomeSetPassword({ email, name, token }) {
-  const key = process.env.RESEND_API_KEY;
-  if (!key || !token || !email) return;
+  if (!token || !email) return;
   const link = `${PORTAL_BASE}/set-password?token=${encodeURIComponent(token)}`;
   const first = String(name || "there").trim().split(/\s+/)[0] || "there";
-  const from = process.env.RESEND_FROM || "Sacred Sampling Solutions <orders@sacredsamplingsolutions.com>";
   const html = `<!doctype html><html><body style="margin:0;background:#eef4fb;font-family:Arial,Helvetica,sans-serif;color:#10264a">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 12px">
       <table role="presentation" width="560" cellpadding="0" cellspacing="0" style="width:560px;max-width:560px;background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 8px 28px rgba(16,38,74,.08)">
@@ -55,24 +63,14 @@ export async function sendWelcomeSetPassword({ email, name, token }) {
       </table>
     </td></tr></table>
   </body></html>`;
-  try {
-    await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from, to: [email], subject: "Set up your Sacred Sampling account", html }),
-    });
-  } catch {
-    // best-effort
-  }
+  return sendViaResend({ kind: "welcome", to: email, subject: "Set up your Sacred Sampling account", html });
 }
 
-// Email a password-reset link via Resend. No-ops without RESEND_API_KEY.
+// Email a password-reset link via Resend. Failures are logged (Fulfillment → Dashboard).
 export async function sendPasswordResetEmail({ email, name, token }) {
-  const key = process.env.RESEND_API_KEY;
-  if (!key || !token || !email) return;
+  if (!token || !email) return;
   const link = `${PORTAL_BASE}/set-password?token=${encodeURIComponent(token)}`;
   const first = String(name || "there").trim().split(/\s+/)[0] || "there";
-  const from = process.env.RESEND_FROM || "Sacred Sampling Solutions <orders@sacredsamplingsolutions.com>";
   const html = `<!doctype html><html><body style="margin:0;background:#eef4fb;font-family:Arial,Helvetica,sans-serif;color:#10264a">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 12px">
       <table role="presentation" width="560" cellpadding="0" cellspacing="0" style="width:560px;max-width:560px;background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 8px 28px rgba(16,38,74,.08)">
@@ -89,13 +87,5 @@ export async function sendPasswordResetEmail({ email, name, token }) {
       </table>
     </td></tr></table>
   </body></html>`;
-  try {
-    await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from, to: [email], subject: "Reset your Sacred Sampling password", html }),
-    });
-  } catch {
-    // best-effort
-  }
+  return sendViaResend({ kind: "password reset", to: email, subject: "Reset your Sacred Sampling password", html });
 }

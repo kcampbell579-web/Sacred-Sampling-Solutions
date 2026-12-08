@@ -208,3 +208,17 @@ export async function fulfillAttachResult(formData) {
 
   redirect(`/fulfillment?tab=orders&ok=${encodeURIComponent("Results released to the customer — " + sampleId)}`);
 }
+
+// Send a test email to the owner inbox and report Resend's exact answer, so
+// email problems (missing key, unverified sending domain…) are visible.
+export async function sendTestEmail() {
+  if (!fulfillAuthed()) redirect("/fulfillment");
+  const { sendViaResend } = await import("@/lib/email/log");
+  const to = process.env.OWNER_EMAIL || "info@sacredsamplingsolutions.com";
+  const r = await sendViaResend({
+    kind: "test", to, subject: "Test email from the Sacred Sampling portal",
+    text: "This is a test from Fulfillment → Dashboard. If you got this, customer emails (password resets, account setup, replies) can be sent.",
+  });
+  const msg = r.ok ? `Test email sent to ${to}. Check that inbox (and spam).` : `Test email failed: ${r.error}`;
+  redirect(`/fulfillment?${r.ok ? "ok" : "error"}=${encodeURIComponent(msg)}`);
+}
