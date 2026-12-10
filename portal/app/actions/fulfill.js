@@ -222,3 +222,13 @@ export async function sendTestEmail() {
   const msg = r.ok ? `Test email sent to ${to}. Check that inbox (and spam).` : `Test email failed: ${r.error}`;
   redirect(`/fulfillment?${r.ok ? "ok" : "error"}=${encodeURIComponent(msg)}`);
 }
+
+export async function activateShippoCarrier(formData) {
+  if (!fulfillAuthed()) redirect("/fulfillment");
+  const { activateCarrierAccount } = await import("@/lib/shipping");
+  const id = (formData.get("id") || "").toString();
+  const name = (formData.get("name") || "carrier").toString();
+  const r = await activateCarrierAccount(id);
+  const msg = r.ok ? `${name} (Shippo account) is now active. Try Buy Label again.` : `Shippo would not activate ${name}: ${r.error}`;
+  redirect(`/fulfillment?${r.ok ? "ok" : "error"}=${encodeURIComponent(msg)}`);
+}

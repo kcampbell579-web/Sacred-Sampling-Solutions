@@ -1,6 +1,6 @@
 import { sql } from "@/lib/db";
 import { fulfillConfigured, fulfillAuthed } from "@/lib/fulfillauth";
-import { sendTestEmail } from "@/app/actions/fulfill";
+import { sendTestEmail, activateShippoCarrier } from "@/app/actions/fulfill";
 import { recentEmailFailures } from "@/lib/email/log";
 import { shippoAccountInfo } from "@/lib/shipping";
 import { abandonedStats, MAILING_ADDRESS, COMEBACK_CODE } from "@/lib/abandoned";
@@ -504,8 +504,15 @@ async function DashboardView({ ok, error }) {
         {ship.error && <p className="muted" style={{ fontSize: ".86rem", margin: "6px 0 0" }}>Shippo said: {ship.error}</p>}
         {ship.carriers?.length > 0 && (
           <ul className="eh-list">
-            {ship.carriers.map((c, i) => (
-              <li key={i}><b>{c.carrier}</b>{c.accountId ? <> · account <span className="mono">{c.accountId}</span></> : null}{c.shippoAccount ? " · Shippo's discounted account" : " · your own carrier account"} · {c.active ? "active" : "inactive"}</li>
+            {ship.carriers.filter((c) => c.code.toLowerCase() === "ups" || /^UPS$/i.test(c.carrier)).map((c, i) => (
+              <li key={i}><b>{c.carrier}</b>{c.accountId ? <> · account <span className="mono">{c.accountId}</span></> : null}{c.shippoAccount ? " · Shippo's discounted account" : " · your own carrier account"} · {c.active ? "active" : "inactive"}
+                {!c.active && c.shippoAccount && c.id && (
+                  <form action={activateShippoCarrier} style={{ display: "inline", marginLeft: 8 }}>
+                    <input type="hidden" name="id" value={c.id} /><input type="hidden" name="name" value={c.carrier} />
+                    <button className="btn btn-primary btn-sm" type="submit">Activate</button>
+                  </form>
+                )}
+              </li>
             ))}
           </ul>
         )}
