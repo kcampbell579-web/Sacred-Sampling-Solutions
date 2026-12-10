@@ -64,6 +64,34 @@ const ROWS = [
   },
 ];
 
+// Water kits added after the original seed (matrix "water", single bottle).
+const WATER_ROWS = [
+  {
+    code: "MIN", title: "Metals & Minerals Water Kit", slug: "metals-minerals-water", panels: "metals,chloride,fluoride",
+    intro: "Every metal in the Heavy Metals panel, plus chloride and fluoride — the minerals that shape taste and safety — from a single bottle.",
+    tests: "Heavy metals · Chloride · Fluoride",
+    methods: "ICP-MS · EPA 200.8 + Ion Chromatography · EPA 300.0",
+    sensitivity: "Metals in parts per billion (µg/L) · minerals in mg/L",
+    containers: "One certified HDPE bottle (acid-preserved)",
+    whats_inside: [
+      "Certified HDPE sample bottle | Pre-cleaned and acid-preserved — do not rinse.",
+      "Frozen cooling gel pack | Freeze solid before you collect.",
+      "Powder-free nitrile gloves | Put them on before you handle the bottle.",
+      "Sample label | Already carries your unique Sample ID.",
+      "QR collection guide + chain-of-custody card | Scan to register and record the date and time.",
+      "Insulated prepaid return mailer | Ships your sample to the lab.",
+    ].join("\n"),
+    steps: [
+      "Pick a cold, unfiltered tap | Cold kitchen or bath tap, no aerator, filter or softener — not outdoors.",
+      "Flush 2–3 minutes | Run cold water 2–3 minutes, then reduce to a gentle stream.",
+      "Do NOT rinse the bottle | It is acid-preserved. Do not rinse or empty it.",
+      "Fill to the shoulder | Fill without touching the faucet, then cap tightly.",
+      "Chill on the gel pack | Keep the sample cold.",
+      "Record, register, ship | Write the date and time, scan the QR to register, and ship the same day.",
+    ].join("\n"),
+  },
+];
+
 let done = false;
 export async function ensureKitTypeSeeds() {
   if (done) return;
@@ -71,6 +99,11 @@ export async function ensureKitTypeSeeds() {
     for (const r of ROWS) {
       await sql`insert into kit_types (code, title, slug, matrix, intro, tests, methods, sensitivity, containers, whats_inside, steps, panels)
         values (${r.code}, ${r.title}, ${r.slug}, 'material', ${r.intro}, ${r.tests}, ${r.methods}, ${r.sensitivity}, ${r.containers}, ${ASB_INSIDE}, ${r.steps}, 'asbestos')
+        on conflict (code) do nothing`;
+    }
+    for (const r of WATER_ROWS) {
+      await sql`insert into kit_types (code, title, slug, matrix, intro, tests, methods, sensitivity, containers, whats_inside, steps, panels)
+        values (${r.code}, ${r.title}, ${r.slug}, 'water', ${r.intro}, ${r.tests}, ${r.methods}, ${r.sensitivity}, ${r.containers}, ${r.whats_inside}, ${r.steps}, ${r.panels})
         on conflict (code) do nothing`;
     }
     done = true;
