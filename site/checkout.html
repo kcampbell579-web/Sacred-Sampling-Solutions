@@ -130,6 +130,31 @@
     'kit-professional': ['Complete Home Inspection Water Kit', 80000],
     'kit-voc-air': ['VOC Monitor', 19900]
   };
+  // Abandoned-cart link: /checkout?cart=kit-pfas*1,kit-essentials*2[&em=email]
+  // replaces the cart with exactly those kits and pre-fills the email.
+  (function () {
+    var q = new URLSearchParams(location.search);
+    var spec = (q.get('cart') || '').trim().toLowerCase();
+    var em = (q.get('em') || '').trim();
+    var promo = (q.get('promo') || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 32);
+    if (promo) { try { sessionStorage.setItem('sss_promo', promo); } catch (e) {} }
+    if (!spec && !em && !promo) return;
+    if (spec) {
+      var cart = [];
+      spec.split(',').forEach(function (part) {
+        var bits = part.split('*'), id = (bits[0] || '').trim();
+        if (id && id.indexOf('kit-') !== 0) id = 'kit-' + id;
+        var p = BUY[id]; if (!p) return;
+        var qty = Math.max(1, Math.min(10, parseInt(bits[1], 10) || 1));
+        cart.push({ slug: id, name: p[0], price: p[1], qty: qty });
+      });
+      if (cart.length) { try { localStorage.setItem(KEY, JSON.stringify(cart)); } catch (e) {} }
+    }
+    if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) { try { localStorage.setItem(LEAD, em); } catch (e) {} }
+    q.delete('cart'); q.delete('em'); q.delete('promo');
+    var rest = q.toString();
+    history.replaceState(null, '', location.pathname + (rest ? '?' + rest : '') + location.hash);
+  })();
   (function () {
     var q = new URLSearchParams(location.search);
     var id = (q.get('add') || q.get('id') || '').trim().toLowerCase();
@@ -210,6 +235,9 @@
     var rc = JSON.parse(localStorage.getItem('sss_ref') || 'null');
     if (rc && rc.code && (Date.now() - (rc.t || 0) < 60 * 86400000)) ref = rc.code;
   } catch (e) {}
+  // A code from an emailed link (e.g. the abandoned-cart reminder) applies to
+  // this checkout only and doesn't replace a partner's 60-day referral.
+  try { var pc = sessionStorage.getItem('sss_promo'); if (pc) ref = pc; } catch (e) {}
 
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   mount.innerHTML =
@@ -231,7 +259,8 @@
     err.hidden = true;
     try { localStorage.setItem(LEAD, email); } catch (x) {}
     alertOwner(email);
-    try { if (window.ssLead) window.ssLead({ type: 'checkout', email: email, message: 'Started checkout: ' + itemLines + ' (' + money(sub) + ')' }); } catch (x) {}
+    try { if (window.ssLead) window.ssLead({ type: 'checkout', email: email, message: 'Started checkout: ' + itemLines + ' (' + money(sub) + ')',
+      meta: { items: items.map(function (i) { return { slug: i.slug, name: i.name, qty: i.qty, price: i.price }; }), subtotal: sub } }); } catch (x) {}
     if (window.gtag) window.gtag('event', 'begin_checkout', { currency: 'USD', value: sub / 100 });
     mount.innerHTML = '<div class="co-loading">Loading secure checkout&hellip;</div>';
     startCheckout(email);
