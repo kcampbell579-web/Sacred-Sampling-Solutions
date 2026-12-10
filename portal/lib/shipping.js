@@ -127,3 +127,34 @@ export async function createOutboundLabel(to, opts = {}) {
     labelUrl: tx.label_url || "",
   };
 }
+
+// Identifies which Shippo account the portal is connected to, without ever
+// exposing the token: key kind (live/test), last 4 characters, and the
+// carrier accounts that token can use. Never throws.
+export async function shippoAccountInfo() {
+  const t = process.env.SHIPPO_API_TOKEN || "";
+  if (!t) return { set: false };
+  const kind = t.startsWith("shippo_live_") ? "live" : t.startsWith("shippo_test_") ? "test" : "unknown";
+  const info = { set: true, kind, last4: t.slice(-4), carriers: [], error: null };
+  try {
+    const res = await fetch(BASE + "/carrier_accounts?results=25", {
+      headers: { Authorization: "ShippoToken " + t },
+      cache: "no-store",
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const msg = data?.detail || `Shippo returned HTTP ${res.status}.`;
+      info.error = typeof msg === "string" ? msg : JSON.stringify(msg);
+    } else {
+      info.carriers = (data.results || []).map((c) => ({
+        carrier: c.carrier_name || c.carrier || "carrier",
+        accountId: c.account_id || "",
+        active: !!c.active,
+        shippoAccount: !!c.is_shippo_account,
+      }));
+    }
+  } catch (e) {
+    info.error = e?.message || "Could not reach Shippo.";
+  }
+  return info;
+}
