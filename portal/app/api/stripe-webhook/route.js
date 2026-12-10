@@ -2,6 +2,7 @@ import { sql } from "@/lib/db";
 import { verifyStripeSignature, stripeGet, orderNumber } from "@/lib/stripe";
 import { notifyOwnerNewOrder } from "@/lib/notify";
 import { ensureAccountForEmail, sendWelcomeSetPassword } from "@/lib/accounts";
+import { kvGet } from "@/lib/kv";
 import { recordCommission } from "@/lib/affiliates";
 
 export const dynamic = "force-dynamic";
@@ -122,7 +123,14 @@ export async function POST(request) {
       try {
         const acct = await ensureAccountForEmail({ email: cd.email, name: cd.name, phone: cd.phone });
         if (acct && acct.isNew && acct.token) {
-          await sendWelcomeSetPassword({ email: cd.email, name: cd.name, token: acct.token });
+          // Use the same customer-facing order number as the site (stored in KV by
+          // the site's webhook, which may land a moment later).
+          let orderNo = null;
+          for (let i = 0; i < 8 && !orderNo; i++) {
+            try { orderNo = await kvGet(`order:sid:${s.id}`); } catch {}
+            if (!orderNo) await new Promise((r) => setTimeout(r, 1000));
+          }
+          await sendWelcomeSetPassword({ email: cd.email, name: cd.name, token: acct.token, orderNo: orderNo || orderNumber(rows[0].id) });
         }
       } catch {
         // never fail the webhook over account provisioning
