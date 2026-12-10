@@ -50,8 +50,8 @@ export async function sendWelcomeSetPassword({ email, name, token }) {
   const html = `<!doctype html><html><body style="margin:0;background:#eef4fb;font-family:Arial,Helvetica,sans-serif;color:#10264a">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 12px">
       <table role="presentation" width="560" cellpadding="0" cellspacing="0" style="width:560px;max-width:560px;background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 8px 28px rgba(16,38,74,.08)">
-        <tr><td style="padding:26px 34px;border-bottom:1px solid #e8eef6">
-          <img src="https://www.sacredsamplingsolutions.com/assets/logo-color.png" width="190" alt="Sacred Sampling Solutions" style="display:block;width:190px;height:auto;border:0">
+        <tr><td bgcolor="#0a1f3d" style="padding:26px 34px;background:#0a1f3d;">
+          <img src="https://www.sacredsamplingsolutions.com/assets/logo.png" width="190" alt="Sacred Sampling Solutions" style="display:block;width:190px;height:auto;border:0">
         </td></tr>
         <tr><td style="padding:30px 34px">
           <h1 style="margin:0 0 14px;font-size:24px;line-height:1.2;color:#10264a">Your account is ready, ${first}.</h1>
@@ -74,8 +74,8 @@ export async function sendPasswordResetEmail({ email, name, token }) {
   const html = `<!doctype html><html><body style="margin:0;background:#eef4fb;font-family:Arial,Helvetica,sans-serif;color:#10264a">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 12px">
       <table role="presentation" width="560" cellpadding="0" cellspacing="0" style="width:560px;max-width:560px;background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 8px 28px rgba(16,38,74,.08)">
-        <tr><td style="padding:26px 34px;border-bottom:1px solid #e8eef6">
-          <img src="https://www.sacredsamplingsolutions.com/assets/logo-color.png" width="190" alt="Sacred Sampling Solutions" style="display:block;width:190px;height:auto;border:0">
+        <tr><td bgcolor="#0a1f3d" style="padding:26px 34px;background:#0a1f3d;">
+          <img src="https://www.sacredsamplingsolutions.com/assets/logo.png" width="190" alt="Sacred Sampling Solutions" style="display:block;width:190px;height:auto;border:0">
         </td></tr>
         <tr><td style="padding:30px 34px">
           <h1 style="margin:0 0 14px;font-size:24px;line-height:1.2;color:#10264a">Reset your password, ${first}.</h1>

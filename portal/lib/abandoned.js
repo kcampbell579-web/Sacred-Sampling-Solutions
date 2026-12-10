@@ -69,7 +69,7 @@ export function abandonedEmailHtml({ name, items, subtotal, link, unsub }) {
   return `<!doctype html><html><body style="margin:0;background:#eef4fb;font-family:Arial,Helvetica,sans-serif;color:#10264a">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 12px">
 <table role="presentation" width="560" cellpadding="0" cellspacing="0" style="width:560px;max-width:560px;background:#fff;border-radius:16px;overflow:hidden">
-<tr><td style="padding:24px 32px;border-bottom:1px solid #e8eef6"><img src="${SITE}/assets/logo-color.png" width="180" alt="Sacred Sampling Solutions" style="display:block;width:180px;height:auto;border:0"></td></tr>
+<tr><td bgcolor="#0a1f3d" style="padding:24px 32px;background:#0a1f3d;"><img src="${SITE}/assets/logo.png" width="180" alt="Sacred Sampling Solutions" style="display:block;width:180px;height:auto;border:0"></td></tr>
 <tr><td style="padding:28px 32px">
 <h1 style="margin:0 0 12px;font-size:24px;line-height:1.25;color:#10264a">Your test kit is still in your cart</h1>
 <p style="margin:0 0 16px;font-size:15px;line-height:1.6;color:#304663">Hi ${esc(String(name || "").trim().split(/\s+/)[0] || "there")}, you started checking out but didn&rsquo;t finish. Your cart is saved:</p>
