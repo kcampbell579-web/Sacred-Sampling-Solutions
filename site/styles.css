@@ -1226,3 +1226,4 @@ ol.steps{list-style:none;padding:0;margin:0}
 .help-msgbtn:hover{background:#0f4ea6}
 .help-err a{color:inherit;text-decoration:underline}
 .help-foot[hidden],.help-faq[hidden]{display:none}
+a[href^="mailto:"]{overflow-wrap:anywhere}

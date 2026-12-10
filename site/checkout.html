@@ -73,14 +73,14 @@
   <a class="co-back" href="/kits">&larr; Continue shopping</a>
 
   <div id="coEmpty" class="co-empty" hidden>
-    <h1>Your cart is empty</h1>
+    <h1>Your Cart Is Empty</h1>
     <p>Add a test kit to get started.</p>
-    <a class="btn btn-primary btn-lg" href="/kits">Browse test kits</a>
+    <a class="btn btn-primary btn-lg" href="/kits">Browse Test Kits</a>
   </div>
 
   <div id="coGrid" class="co-grid" hidden>
     <aside class="co-card co-summary">
-      <h2>Order summary</h2>
+      <h2>Order Summary</h2>
       <div id="coItems"></div>
       <div class="co-totals">
         <div class="co-trow"><span>Subtotal</span><span id="coSub">$0</span></div>
@@ -225,7 +225,7 @@
   function showErr(msg) {
     mount.innerHTML = '<div class="co-err"><b>We couldn’t start checkout.</b>' +
       '<p>' + (msg || 'Please try again in a moment.') + '</p>' +
-      '<a class="btn btn-ghost" href="/kits">Back to kits</a></div>';
+      '<a class="btn btn-ghost" href="/kits">Back to Kits</a></div>';
   }
 
   var known = ''; try { known = localStorage.getItem(LEAD) || ''; } catch (e) {}
@@ -242,7 +242,7 @@
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   mount.innerHTML =
     '<form class="co-email" novalidate>' +
-      '<h2>Where should we send your order confirmation?</h2>' +
+      '<h2>Where Should We Send Your Order Confirmation?</h2>' +
       '<p>We&rsquo;ll also use this email for your kit updates and results.</p>' +
       '<label for="coEmail">Email</label>' +
       '<input id="coEmail" name="email" type="email" inputmode="email" autocomplete="email" required placeholder="you@email.com" value="' + esc(known) + '">' +
