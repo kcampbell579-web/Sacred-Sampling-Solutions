@@ -39,9 +39,17 @@ async function shippo(path, body) {
 // Buy the cheapest preferred-carrier rate. If that carrier account refuses the
 // label (e.g. UPS "shipper number cannot be used"), try the cheapest rate on
 // each OTHER connected carrier account — failed attempts are not charged.
-async function buyCheapest(rates) {
+async function buyCheapest(rates, shipment = {}) {
+  // Only ever buy from the allowed carriers (UPS). Never fall back to USPS or
+  // anyone else — if UPS returned no price, stop and say why.
   const pool = rates.filter((r) => CARRIERS.includes((r.provider || "").toUpperCase()));
-  const sorted = (pool.length ? pool : rates).slice().sort((a, b) => parseFloat(a.amount) - parseFloat(b.amount));
+  if (!pool.length) {
+    const why = (Array.isArray(shipment.messages) ? shipment.messages : [])
+      .filter((m) => /ups/i.test(`${m.source || ""} ${m.text || ""}`))
+      .map((m) => m.text).filter(Boolean).slice(0, 2).join(" | ");
+    throw new Error(`UPS did not return a price for this shipment, so no label was bought.${why ? " UPS said: " + why : " Check that your UPS account is active in Shippo (Settings → Carriers)."}`);
+  }
+  const sorted = pool.slice().sort((a, b) => parseFloat(a.amount) - parseFloat(b.amount));
   const perAccount = [];
   const seen = new Set();
   for (const r of sorted) {
@@ -92,7 +100,7 @@ export async function createReturnLabel(customer, opts = {}) {
     );
   }
 
-  return buyCheapest(rates);
+  return buyCheapest(rates, shipment);
 }
 
 // Outbound label: Sacred (SHIP_FROM) -> customer. Bought from the fulfillment
@@ -115,7 +123,7 @@ export async function createOutboundLabel(to, opts = {}) {
     );
   }
 
-  return buyCheapest(rates);
+  return buyCheapest(rates, shipment);
 }
 
 // Identifies which Shippo account the portal is connected to, without ever
