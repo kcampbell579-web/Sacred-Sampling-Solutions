@@ -349,7 +349,7 @@ async function OrdersView({ ok, error }) {
                           </div>
                           <input className="ot-input" name="phone" defaultValue={o.phone || ""} placeholder="Phone (optional)" />
                           <button className="btn btn-primary btn-sm" type="submit">Buy return label →</button>
-                          <div className="sub">Goes to {/asbestos/i.test(o.kit_name || "") ? "the asbestos lab" : /air|badge|no2|no₂/i.test(o.kit_name || "") ? "AT Labs (air)" : "LIAL (water)"}. Print it, or email/text the link to the customer.</div>
+                          <div className="sub">Goes to {/asbestos/i.test(o.kit_name || "") ? "LIAL (asbestos)" : /air|badge|no2|no₂/i.test(o.kit_name || "") ? "AT Labs (air)" : "LIAL (water)"}. Print it, or email/text the link to the customer.</div>
                         </form>
                       </details>
                     )}

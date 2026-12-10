@@ -86,21 +86,19 @@ export const AIR_PARCEL = {
 
 // Pick the return destination + parcel for a sample by its kit matrix.
 // Air badges go to AT Labs; everything else (water) goes to LIAL.
-// Asbestos bulk samples go to the asbestos lab. Set its address in Vercel with
-// ASBESTOS_LAB_NAME / _COMPANY / _STREET1 / _STREET2 / _CITY / _STATE / _ZIP / _PHONE.
-// Until ASBESTOS_LAB_STREET1 is set, asbestos return labels are refused (so a
-// sample is never sent to the wrong lab).
+// Asbestos bulk samples are analyzed by LIAL too, so they ship to the same
+// receiving address by default. Override any field with ASBESTOS_LAB_* in Vercel.
 export const ASBESTOS_LAB_ADDRESS = {
-  name:    process.env.ASBESTOS_LAB_NAME    || "Asbestos Sample Receiving",
-  company: process.env.ASBESTOS_LAB_COMPANY || "",
-  street1: process.env.ASBESTOS_LAB_STREET1 || "",
-  street2: process.env.ASBESTOS_LAB_STREET2 || "",
-  city:    process.env.ASBESTOS_LAB_CITY    || "",
-  state:   process.env.ASBESTOS_LAB_STATE   || "",
-  zip:     process.env.ASBESTOS_LAB_ZIP     || "",
+  name:    process.env.ASBESTOS_LAB_NAME    || LAB_ADDRESS.name,
+  company: process.env.ASBESTOS_LAB_COMPANY || LAB_ADDRESS.company,
+  street1: process.env.ASBESTOS_LAB_STREET1 || LAB_ADDRESS.street1,
+  street2: process.env.ASBESTOS_LAB_STREET2 || LAB_ADDRESS.street2,
+  city:    process.env.ASBESTOS_LAB_CITY    || LAB_ADDRESS.city,
+  state:   process.env.ASBESTOS_LAB_STATE   || LAB_ADDRESS.state,
+  zip:     process.env.ASBESTOS_LAB_ZIP     || LAB_ADDRESS.zip,
   country: "US",
-  phone:   process.env.ASBESTOS_LAB_PHONE   || "",
-  email:   process.env.ASBESTOS_LAB_EMAIL   || "",
+  phone:   process.env.ASBESTOS_LAB_PHONE   || LAB_ADDRESS.phone,
+  email:   process.env.ASBESTOS_LAB_EMAIL   || LAB_ADDRESS.email,
 };
 
 // A bulk sample container in a padded mailer.
