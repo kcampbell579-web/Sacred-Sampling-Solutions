@@ -35,6 +35,38 @@ async function shippo(path, body) {
   return data;
 }
 
+// Buy the cheapest preferred-carrier rate. If that carrier account refuses the
+// label (e.g. UPS "shipper number cannot be used"), try the cheapest rate on
+// each OTHER connected carrier account — failed attempts are not charged.
+async function buyCheapest(rates) {
+  const pool = rates.filter((r) => CARRIERS.includes((r.provider || "").toUpperCase()));
+  const sorted = (pool.length ? pool : rates).slice().sort((a, b) => parseFloat(a.amount) - parseFloat(b.amount));
+  const perAccount = [];
+  const seen = new Set();
+  for (const r of sorted) {
+    const acct = r.carrier_account || r.object_id;
+    if (seen.has(acct)) continue;
+    seen.add(acct);
+    perAccount.push(r);
+  }
+  const errors = [];
+  for (const choose of perAccount.slice(0, 4)) {
+    const tx = await shippo("/transactions/", { rate: choose.object_id, label_file_type: "PDF", async: false });
+    if (tx.status === "SUCCESS" && tx.label_url) {
+      return {
+        carrier: choose.provider || "UPS",
+        service: choose.servicelevel?.name || "",
+        rate: choose.amount || "",
+        tracking: tx.tracking_number || "",
+        labelUrl: tx.label_url || "",
+      };
+    }
+    const msgs = Array.isArray(tx.messages) ? tx.messages.map((m) => m.text || m).filter(Boolean).join("; ") : "";
+    errors.push(msgs || "Shippo could not create the label.");
+  }
+  throw new Error(errors.join(" | Next account: ") || "Shippo could not create the label. Please try again.");
+}
+
 // customer: { name, street1, street2, city, state, zip, phone, email }
 // Returns { carrier, service, rate, tracking, labelUrl }.
 export async function createReturnLabel(customer, opts = {}) {
@@ -55,31 +87,7 @@ export async function createReturnLabel(customer, opts = {}) {
     );
   }
 
-  const pool = rates.filter((r) => CARRIERS.includes((r.provider || "").toUpperCase()));
-  const choose = (pool.length ? pool : rates).sort(
-    (a, b) => parseFloat(a.amount) - parseFloat(b.amount)
-  )[0];
-
-  const tx = await shippo("/transactions/", {
-    rate: choose.object_id,
-    label_file_type: "PDF",
-    async: false,
-  });
-
-  if (tx.status !== "SUCCESS" || !tx.label_url) {
-    const msgs = Array.isArray(tx.messages)
-      ? tx.messages.map((m) => m.text || m).filter(Boolean).join("; ")
-      : "";
-    throw new Error(msgs || "Shippo could not create the label. Please try again.");
-  }
-
-  return {
-    carrier: choose.provider || "UPS",
-    service: choose.servicelevel?.name || "",
-    rate: choose.amount || "",
-    tracking: tx.tracking_number || "",
-    labelUrl: tx.label_url || "",
-  };
+  return buyCheapest(rates);
 }
 
 // Outbound label: Sacred (SHIP_FROM) -> customer. Bought from the fulfillment
@@ -101,31 +109,38 @@ export async function createOutboundLabel(to, opts = {}) {
     );
   }
 
-  const pool = rates.filter((r) => CARRIERS.includes((r.provider || "").toUpperCase()));
-  const choose = (pool.length ? pool : rates).sort(
-    (a, b) => parseFloat(a.amount) - parseFloat(b.amount)
-  )[0];
+  return buyCheapest(rates);
+}
 
-  const tx = await shippo("/transactions/", {
-    rate: choose.object_id,
-    label_file_type: "PDF",
-    async: false,
-  });
-
-  if (tx.status !== "SUCCESS" || !tx.label_url) {
-    const msgs = Array.isArray(tx.messages)
-      ? tx.messages.map((m) => m.text || m).filter(Boolean).join("; ")
-      : "";
-    throw new Error(msgs || "Shippo could not create the label. Please try again.");
+// Identifies which Shippo account the portal is connected to, without ever
+// exposing the token: key kind (live/test), last 4 characters, and the
+// carrier accounts that token can use. Never throws.
+export async function shippoAccountInfo() {
+  const t = process.env.SHIPPO_API_TOKEN || "";
+  if (!t) return { set: false };
+  const kind = t.startsWith("shippo_live_") ? "live" : t.startsWith("shippo_test_") ? "test" : "unknown";
+  const info = { set: true, kind, last4: t.slice(-4), carriers: [], error: null };
+  try {
+    const res = await fetch(BASE + "/carrier_accounts?results=25", {
+      headers: { Authorization: "ShippoToken " + t },
+      cache: "no-store",
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const msg = data?.detail || `Shippo returned HTTP ${res.status}.`;
+      info.error = typeof msg === "string" ? msg : JSON.stringify(msg);
+    } else {
+      info.carriers = (data.results || []).map((c) => ({
+        carrier: c.carrier_name || c.carrier || "carrier",
+        accountId: c.account_id || "",
+        active: !!c.active,
+        shippoAccount: !!c.is_shippo_account,
+      }));
+    }
+  } catch (e) {
+    info.error = e?.message || "Could not reach Shippo.";
   }
-
-  return {
-    carrier: choose.provider || "UPS",
-    service: choose.servicelevel?.name || "",
-    rate: choose.amount || "",
-    tracking: tx.tracking_number || "",
-    labelUrl: tx.label_url || "",
-  };
+  return info;
 }
 
 // Identifies which Shippo account the portal is connected to, without ever
