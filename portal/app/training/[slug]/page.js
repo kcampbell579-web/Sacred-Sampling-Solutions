@@ -5,6 +5,8 @@ import Header from "@/components/Header";
 import TrainingGate from "./TrainingGate";
 import SampleSteps from "@/components/SampleSteps";
 import { ensureKitTypeSeeds } from "@/lib/kitSeeds";
+import BottleKey from "@/components/BottleKey";
+import { kitByCode } from "@/lib/catalog";
 
 export const dynamic = "force-dynamic";
 
@@ -83,6 +85,8 @@ export default async function TrainingPage({ params, searchParams }) {
               </div>
             )}
           </div>
+
+          <BottleKey panels={kitByCode(kit.code)?.panels || []} />
 
           {inside.length > 0 && (
             <div className="card">

@@ -2,6 +2,7 @@ import QRCode from "qrcode";
 import { sql } from "@/lib/db";
 import { fulfillConfigured, fulfillAuthed } from "@/lib/fulfillauth";
 import { KIT_TYPES } from "@/lib/catalog";
+import { bottlesForPanels } from "@/lib/bottleColors";
 import { cocPublicUrl } from "@/lib/coc";
 import { mintLabels, deleteBatch } from "@/app/actions/labels";
 import ConfirmButton from "@/components/ConfirmButton";
@@ -44,6 +45,9 @@ const PRINT_CSS = `
 .ql-idlabel { font-size: 7pt; color: #5b6b82; font-weight: 700; }
 .ql-id { font-family: ui-monospace, Menlo, Consolas, "Courier New", monospace; font-weight: 800; font-size: 13pt; color: #0b1b3a; margin-top: 0.02in; letter-spacing: -0.2px; white-space: nowrap; }
 .ql-note { font-size: 6.5pt; color: #5b6b82; margin-top: 0.05in; line-height: 1.2; }
+.ql-dots { display: flex; flex-wrap: wrap; justify-content: center; gap: 1px 5px; margin-top: 0.05in; font-size: 6pt; font-weight: 700; color: #33445e; line-height: 1.25; }
+.ql-dots span { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; }
+.ql-dots i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; box-shadow: 0 0 0 0.5px rgba(0,0,0,.3); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 /* Box seals: 2in round stickers (12 per Letter sheet, 3 x 4), one per label. */
 .seal-head { margin: 26px 0 8px; font-weight: 700; color: #0b1b3a; }
 .seal-page { display: grid; grid-template-columns: repeat(3, 2in); gap: 0.5in; margin-bottom: 18px; }
@@ -119,6 +123,7 @@ export default async function LabelsPage({ searchParams }) {
       rows.map(async (r) => ({
         sampleId: r.sample_id,
         kit: KIT_TYPES[r.kit_code]?.title || r.kit_code,
+        bottles: bottlesForPanels(KIT_TYPES[r.kit_code]?.panels || []),
         qrReg: await QRCode.toDataURL(regUrl(r.sample_id), QR_OPTS),
         qrCoc: await QRCode.toDataURL(cocPublicUrl(r.sample_id), QR_OPTS),
       }))
@@ -215,7 +220,15 @@ export default async function LabelsPage({ searchParams }) {
                     <div className="ql-rule" />
                     <div className="ql-idlabel">Sample ID</div>
                     <div className="ql-id">{l.sampleId}</div>
-                    <div className="ql-note">Register before you collect</div>
+                    {l.bottles.length > 0 ? (
+                      <div className="ql-dots">
+                        {l.bottles.map((b) => (
+                          <span key={b.key}><i style={{ background: b.color }} />{b.label}</span>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="ql-note">Register before you collect</div>
+                    )}
                   </div>
                   <div className="ql-col">
                     <span className="ql-tab lab">Lab Use Only</span>

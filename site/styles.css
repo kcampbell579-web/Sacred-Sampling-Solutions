@@ -1227,3 +1227,11 @@ ol.steps{list-style:none;padding:0;margin:0}
 .help-err a{color:inherit;text-decoration:underline}
 .help-foot[hidden],.help-faq[hidden]{display:none}
 a[href^="mailto:"]{overflow-wrap:anywhere}
+
+/* Bottle color key (water kit pages) */
+.bottle-key{margin-top:16px}
+.bottle-key ul{list-style:none;padding:0;margin:8px 0 0;display:grid;gap:6px}
+.bottle-key li{display:flex;align-items:center;gap:8px;font-size:.95rem}
+.bottle-key li::before{content:none !important;display:none !important}
+.bottle-key i{display:inline-block;width:14px;height:14px;border-radius:50%;flex:none;box-shadow:0 0 0 1px rgba(0,0,0,.15)}
+.bottle-key p{margin:8px 0 0;font-size:.85rem;opacity:.75}
