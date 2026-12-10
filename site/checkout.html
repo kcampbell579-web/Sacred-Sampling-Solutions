@@ -30,6 +30,15 @@
   .co-promo{font-size:.8rem;color:var(--ink-3);margin-top:14px;line-height:1.5}
   .co-promo b{color:var(--ink);font-family:var(--mono)}
   #checkout{min-height:360px}
+  .co-email{max-width:440px;margin:8px auto;padding:10px 0}
+  .co-email h2{font-size:1.2rem;margin:0 0 6px;color:var(--ink)}
+  .co-email p{color:var(--ink-2);font-size:.92rem;margin:0 0 16px;line-height:1.5}
+  .co-email label{display:block;font-weight:600;font-size:.88rem;color:var(--ink-2);margin-bottom:6px}
+  .co-email input{width:100%;box-sizing:border-box;padding:.8em .9em;border:1px solid var(--line-strong);border-radius:10px;font:inherit;font-size:1rem;background:var(--panel);color:var(--ink)}
+  .co-email input:focus{outline:none;border-color:var(--brand);box-shadow:0 0 0 3px var(--brand-wash)}
+  .co-email .btn{width:100%;margin-top:14px}
+  .co-email-err{color:var(--crimson);font-size:.85rem;font-weight:600;margin-top:6px}
+  .co-email-fine{font-size:.8rem!important;color:var(--ink-3)!important;margin:12px 0 0!important;text-align:center}
   .co-loading{display:grid;place-items:center;min-height:360px;color:var(--ink-3);font-size:.95rem}
   .co-err{text-align:center;padding:36px 16px;color:var(--ink-2)}
   .co-err b{display:block;color:var(--ink);font-size:1.05rem;margin-bottom:6px}
@@ -156,26 +165,37 @@
   document.getElementById('coSub').textContent = money(sub);
   document.getElementById('coTotal').textContent = money(sub);
 
-  // Alert the owner that a shopper reached the checkout page (high intent).
-  // Once per browser session so a refresh doesn't re-send. Fire-and-forget.
-  (function () {
-    try { if (sessionStorage.getItem('sss_co_alert')) return; sessionStorage.setItem('sss_co_alert', '1'); } catch (e) {}
-    var lead = ''; try { lead = localStorage.getItem(LEAD) || ''; } catch (e) {}
-    var lines = items.map(function (i) { return (i.qty > 1 ? i.qty + '× ' : '') + i.name; }).join(', ');
+  // ── Step 1: email (captured here because Stripe's form keeps what is typed
+  // inside it). Alerts the owner once per visit — with the email when entered,
+  // or without it if the shopper leaves first — and saves a "Started checkout"
+  // lead in the portal. The email is then passed to Stripe so it isn't retyped.
+  var itemLines = items.map(function (i) { return (i.qty > 1 ? i.qty + '× ' : '') + i.name; }).join(', ');
+  // '' = nothing sent yet, 'visit' = plain alert sent, 'email' = alert with email sent.
+  var alerted = ''; try { alerted = sessionStorage.getItem('sss_co_alert') || ''; } catch (e) {}
+  if (alerted === '1') alerted = 'email';            // older sessions: treat as done
+  function alertOwner(email) {
+    if (alerted === 'email' || (!email && alerted)) return;
+    alerted = email ? 'email' : 'visit';
+    try { sessionStorage.setItem('sss_co_alert', alerted); } catch (e) {}
     try {
       fetch('https://formsubmit.co/ajax/info@sacredsamplingsolutions.com', {
-        method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
         body: JSON.stringify({
-          _subject: 'Reached checkout — ' + money(sub) + (lead ? ' — ' + lead : ''),
-          event: 'Shopper reached the checkout page',
-          items: lines,
+          _subject: (email ? 'Checkout started — ' : 'Reached checkout — ') + money(sub) + (email ? ' — ' + email : ''),
+          event: email ? 'Shopper entered their email at checkout' : 'Shopper reached the checkout page (left before entering an email)',
+          items: itemLines,
           subtotal: money(sub),
-          email: lead || '(not captured yet)',
+          email: email || '(not entered)',
           page: location.href
         })
       }).catch(function () {});
     } catch (e) {}
-  })();
+  }
+  function onLeave() { if (!alerted) alertOwner(''); }
+  // Dependable fallback: if no email after 30 seconds, send the plain alert.
+  setTimeout(onLeave, 30000);
+  window.addEventListener('pagehide', onLeave);
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') onLeave(); });
 
   function showErr(msg) {
     mount.innerHTML = '<div class="co-err"><b>We couldn’t start checkout.</b>' +
@@ -183,7 +203,7 @@
       '<a class="btn btn-ghost" href="/kits">Back to kits</a></div>';
   }
 
-  var email = ''; try { email = localStorage.getItem(LEAD) || ''; } catch (e) {}
+  var known = ''; try { known = localStorage.getItem(LEAD) || ''; } catch (e) {}
 
   // Affiliate referral code (set by ?ref= on any page), valid 60 days.
   var ref = ''; try {
@@ -191,29 +211,58 @@
     if (rc && rc.code && (Date.now() - (rc.t || 0) < 60 * 86400000)) ref = rc.code;
   } catch (e) {}
 
-  fetch('/api/checkout', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      items: items.map(function (i) { return { slug: i.slug, qty: i.qty }; }),
-      email: email || undefined,
-      ref: ref || undefined
-    })
-  }).then(function (r) {
-    return r.json().then(function (d) { return { ok: r.ok, d: d }; }, function () { return { ok: false, d: {} }; });
-  }).then(function (res) {
-    if (!res.ok || !res.d || !res.d.clientSecret) { showErr(res.d && res.d.error); return; }
-    if (!res.d.publishableKey) { showErr('Payment is not fully configured yet (missing publishable key).'); return; }
-    if (!window.Stripe) { showErr('Could not load the payment library.'); return; }
-    try {
-      var stripe = Stripe(res.d.publishableKey);
-      // Stripe 2026-03-25 renamed initEmbeddedCheckout() -> createEmbeddedCheckoutPage().
-      var start = stripe.createEmbeddedCheckoutPage || stripe.initEmbeddedCheckout;
-      start.call(stripe, { clientSecret: res.d.clientSecret }).then(function (ec) {
-        mount.innerHTML = '';
-        ec.mount('#checkout');
-      }, function () { showErr(); });
-    } catch (e) { showErr(); }
-  }).catch(function () { showErr(); });
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  mount.innerHTML =
+    '<form class="co-email" novalidate>' +
+      '<h2>Where should we send your order confirmation?</h2>' +
+      '<p>We&rsquo;ll also use this email for your kit updates and results.</p>' +
+      '<label for="coEmail">Email</label>' +
+      '<input id="coEmail" name="email" type="email" inputmode="email" autocomplete="email" required placeholder="you@email.com" value="' + esc(known) + '">' +
+      '<div class="co-email-err" role="alert" hidden>Please enter a valid email address.</div>' +
+      '<button class="btn btn-primary btn-lg" type="submit">Continue to Payment</button>' +
+      '<p class="co-email-fine">Secure payment by Stripe on the next step. We never sell your email.</p>' +
+    '</form>';
+  var form = mount.querySelector('.co-email');
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var email = form.email.value.trim();
+    var err = form.querySelector('.co-email-err');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { err.hidden = false; form.email.focus(); return; }
+    err.hidden = true;
+    try { localStorage.setItem(LEAD, email); } catch (x) {}
+    alertOwner(email);
+    try { if (window.ssLead) window.ssLead({ type: 'checkout', email: email, message: 'Started checkout: ' + itemLines + ' (' + money(sub) + ')' }); } catch (x) {}
+    if (window.gtag) window.gtag('event', 'begin_checkout', { currency: 'USD', value: sub / 100 });
+    mount.innerHTML = '<div class="co-loading">Loading secure checkout&hellip;</div>';
+    startCheckout(email);
+  });
+
+  // ── Step 2: Stripe embedded checkout, with the email prefilled.
+  function startCheckout(email) {
+    fetch('/api/checkout', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        items: items.map(function (i) { return { slug: i.slug, qty: i.qty }; }),
+        email: email || undefined,
+        ref: ref || undefined
+      })
+    }).then(function (r) {
+      return r.json().then(function (d) { return { ok: r.ok, d: d }; }, function () { return { ok: false, d: {} }; });
+    }).then(function (res) {
+      if (!res.ok || !res.d || !res.d.clientSecret) { showErr(res.d && res.d.error); return; }
+      if (!res.d.publishableKey) { showErr('Payment is not fully configured yet (missing publishable key).'); return; }
+      if (!window.Stripe) { showErr('Could not load the payment library.'); return; }
+      try {
+        var stripe = Stripe(res.d.publishableKey);
+        // Stripe 2026-03-25 renamed initEmbeddedCheckout() -> createEmbeddedCheckoutPage().
+        var start = stripe.createEmbeddedCheckoutPage || stripe.initEmbeddedCheckout;
+        start.call(stripe, { clientSecret: res.d.clientSecret }).then(function (ec) {
+          mount.innerHTML = '';
+          ec.mount('#checkout');
+        }, function () { showErr(); });
+      } catch (e) { showErr(); }
+    }).catch(function () { showErr(); });
+  }
 })();
 </script>
 </body>
