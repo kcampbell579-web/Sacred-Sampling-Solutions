@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import Header from "@/components/Header";
 import TrainingGate from "./TrainingGate";
 import SampleSteps from "@/components/SampleSteps";
+import { ensureKitTypeSeeds } from "@/lib/kitSeeds";
 
 export const dynamic = "force-dynamic";
 
@@ -24,6 +25,7 @@ export default async function TrainingPage({ params, searchParams }) {
   const slug = decodeURIComponent(params.slug);
   const id = (searchParams?.id || "").toString().trim().toUpperCase();
 
+  await ensureKitTypeSeeds();
   const kitRows = await sql`
     select code, title, slug, matrix, intro, tests, methods, sensitivity, containers, whats_inside, steps, video_url
     from kit_types where slug=${slug}`;

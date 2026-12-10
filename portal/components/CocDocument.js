@@ -1,6 +1,6 @@
 import { LAB, CLIENT, RELINQUISHER, ANALYSIS_COLUMNS, checkedColumnsForCode, cocComment, splitCollected } from "@/lib/coc";
 
-const MATRIX_CODE = { water: "DW", air: "A", tick: "O" };
+const MATRIX_CODE = { water: "DW", air: "A", tick: "O", material: "B" };
 
 export default function CocDocument({ coc, reg, kit }) {
   const checks = checkedColumnsForCode(reg.kit_code);

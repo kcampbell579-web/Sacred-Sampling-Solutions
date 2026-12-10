@@ -39,6 +39,7 @@ export default function CollectForm({ sampleId, defaultLocation, defaultMatrix, 
             <option value="DW">DW — Drinking Water</option>
             <option value="GW">GW — Groundwater / Well</option>
             <option value="A">A — Indoor Air</option>
+            <option value="B">B — Bulk Material</option>
             <option value="O">O — Other</option>
           </select>
         </div>

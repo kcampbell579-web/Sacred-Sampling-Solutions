@@ -6,6 +6,7 @@ import { cocPublicUrl } from "@/lib/coc";
 import { mintLabels, deleteBatch } from "@/app/actions/labels";
 import ConfirmButton from "@/components/ConfirmButton";
 import PrintButton from "./PrintButton";
+import { ensureKitTypeSeeds } from "@/lib/kitSeeds";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Kit QR labels — Sacred Sampling", robots: { index: false } };
@@ -91,6 +92,7 @@ function BoxSeal({ sampleId }) {
 }
 
 export default async function LabelsPage({ searchParams }) {
+  await ensureKitTypeSeeds();
   const batch = (searchParams?.batch || "").toString();
   const error = (searchParams?.error || "").toString();
   const ok = (searchParams?.ok || "").toString();
