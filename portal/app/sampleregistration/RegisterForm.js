@@ -134,6 +134,16 @@ export default function RegisterForm({ initialId, user, error }) {
             </div>
           )}
 
+          {matrix === "material" && (
+            <div className="cond">
+              <div className="cond-t">For asbestos kits</div>
+              <div className="field" style={{ marginBottom: 0 }}>
+                <label>What material did you sample, and where?</label>
+                <input name="sample_source" placeholder="e.g. 9-inch floor tile + black mastic, basement" />
+              </div>
+            </div>
+          )}
+
           {matrix === "air" && (
             <div className="cond">
               <div className="cond-t">For air kits</div>

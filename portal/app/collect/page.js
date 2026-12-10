@@ -47,7 +47,7 @@ export default async function CollectPage({ searchParams }) {
               <CollectForm
                 sampleId={reg.sample_id}
                 defaultLocation={reg.sample_source}
-                defaultMatrix={kit.matrix === "air" ? "A" : "DW"}
+                defaultMatrix={kit.matrix === "air" ? "A" : kit.matrix === "material" ? "B" : "DW"}
                 error={error}
               />
             )}

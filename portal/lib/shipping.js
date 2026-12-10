@@ -73,6 +73,9 @@ async function buyCheapest(rates) {
 export async function createReturnLabel(customer, opts = {}) {
   const addressTo = opts.address || LAB_ADDRESS;
   const parcel = opts.parcel || PARCEL;
+  if (!addressTo.street1) {
+    throw new Error("The lab address for this kit isn't set up yet, so a return label can't be made. Please contact support@sacredsamplingsolutions.com and we'll send one.");
+  }
   if (upsConfigured()) return createUpsLabel({ from: customer, to: addressTo, parcel, isReturn: true });
   const shipment = await shippo("/shipments/", {
     address_from: { country: "US", ...customer },

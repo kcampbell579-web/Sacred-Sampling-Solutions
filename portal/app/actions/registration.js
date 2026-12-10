@@ -3,6 +3,7 @@
 import { sql } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { parseSampleId } from "@/lib/catalog";
+import { ensureKitTypeSeeds } from "@/lib/kitSeeds";
 import { redirect } from "next/navigation";
 
 export async function registerSample(formData) {
@@ -17,6 +18,7 @@ export async function registerSample(formData) {
     redirect(back("We couldn't recognize that Sample ID. Double-check it against your kit label (it looks like SS-BAS-00001) — or use “Contact Kelly” below and we'll register it for you.", true));
   }
   const { sampleId, kit } = parsed;
+  await ensureKitTypeSeeds();
 
   const firstName = (formData.get("first_name") || "").toString().trim();
   const lastName = (formData.get("last_name") || "").toString().trim();

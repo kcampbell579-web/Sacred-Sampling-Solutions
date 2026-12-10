@@ -22,6 +22,7 @@ export async function mintLabels(formData) {
   if (!(qty > 0)) qty = 1;
   qty = Math.min(qty, 40); // one printable sheet at a time
 
+  await (await import("@/lib/kitSeeds")).ensureKitTypeSeeds();
   // Self-healing setup so the tool works even before the migration is run.
   await sql`create sequence if not exists sample_id_seq start with 13000 increment by 1`;
   await sql`create table if not exists issued_sample_ids (

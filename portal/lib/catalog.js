@@ -13,6 +13,10 @@ export const KIT_TYPES = {
   // Air badges (passive diffusive monitors). Code NO2 → Sample IDs look like
   // SS-NO2-00001 (the parser accepts the digit in this code).
   NO2: { code: "NO2", title: "NO₂ Monitor", slug: "no2-air", matrix: "air", panels: ["no2"] },
+  // Asbestos bulk-material kits (matrix "material"). IDs: SS-ASF-#####, etc.
+  ASF: { code: "ASF", title: "Asbestos Core Kit (Friable · PLM)",       slug: "asbestos-core",     matrix: "material", panels: ["asbestos"] },
+  ASN: { code: "ASN", title: "Asbestos Standard Kit (Non-Friable)",     slug: "asbestos-standard", matrix: "material", panels: ["asbestos"] },
+  AST: { code: "AST", title: "Asbestos Advanced Kit (TEM)",             slug: "asbestos-advanced", matrix: "material", panels: ["asbestos"] },
 };
 
 // Alternate codes that may be printed on a label but map to a known kit.

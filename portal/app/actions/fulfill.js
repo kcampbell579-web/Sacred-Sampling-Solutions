@@ -172,7 +172,8 @@ export async function buyReturnLabelForOrder(formData) {
   const rows = await sql`select kit_name, email from orders where id=${id}`;
   const { createReturnLabel } = await import("@/lib/shipping");
   const { returnConfigFor } = await import("@/lib/shipconfig");
-  const cfg = returnConfigFor(/air|badge/i.test(rows[0]?.kit_name || "") ? "air" : "water");
+  const kn = rows[0]?.kit_name || "";
+  const cfg = returnConfigFor(/asbestos/i.test(kn) ? "material" : /air|badge|no2|no₂/i.test(kn) ? "air" : "water");
   let label;
   try {
     label = await createReturnLabel({ ...from, email: rows[0]?.email || "" }, cfg);
