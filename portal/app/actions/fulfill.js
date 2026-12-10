@@ -132,14 +132,61 @@ export async function buyOutboundLabel(formData) {
 export async function saveReturnTracking(formData) {
   if (!fulfillAuthed()) redirect("/fulfillment");
   const sampleId = (formData.get("sample_id") || "").toString().trim().toUpperCase();
+  const orderId = Number(formData.get("order_id")) || 0;
   const tracking = (formData.get("tracking") || "").toString().trim();
-  if (!sampleId) redirect("/fulfillment");
+  if (!sampleId && !orderId) redirect("/fulfillment");
   try {
-    await sql`update sample_registrations set tracking_number=${tracking || null} where sample_id=${sampleId}`;
+    if (sampleId) {
+      await sql`update sample_registrations set tracking_number=${tracking || null} where sample_id=${sampleId}`;
+    } else {
+      await sql`alter table orders add column if not exists return_tracking_number text`;
+      await sql`update orders set return_tracking_number=${tracking || null} where id=${orderId}`;
+    }
+    if (tracking) await registerTracking(tracking).catch(() => {});
   } catch {
     redirect(`/fulfillment?tab=orders&error=${encodeURIComponent("Could not save return tracking.")}`);
   }
   redirect(`/fulfillment?tab=orders&ok=${encodeURIComponent(tracking ? "Return tracking saved" : "Return tracking cleared")}`);
+}
+
+// Buy a prepaid return label (customer -> lab) from the order card, for
+// customers who can't make one themselves. Saves the label link + tracking on
+// the order (and on the registered sample, if there is one).
+export async function buyReturnLabelForOrder(formData) {
+  if (!fulfillAuthed()) redirect("/fulfillment");
+  const id = Number(formData.get("id"));
+  if (!id) redirect("/fulfillment");
+  const sampleId = (formData.get("sample_id") || "").toString().trim().toUpperCase();
+  const from = {
+    name: (formData.get("name") || "").toString().trim(),
+    street1: (formData.get("street1") || "").toString().trim(),
+    street2: (formData.get("street2") || "").toString().trim(),
+    city: (formData.get("city") || "").toString().trim(),
+    state: (formData.get("state") || "").toString().trim().toUpperCase(),
+    zip: (formData.get("zip") || "").toString().trim(),
+    phone: (formData.get("phone") || "").toString().trim(),
+  };
+  if (!from.name || !from.street1 || !from.city || !from.state || !from.zip) {
+    redirect(`/fulfillment?tab=orders&error=${encodeURIComponent("Fill in the customer's full return address (name, street, city, state, ZIP).")}`);
+  }
+  const rows = await sql`select kit_name, email from orders where id=${id}`;
+  const { createReturnLabel } = await import("@/lib/shipping");
+  const { returnConfigFor } = await import("@/lib/shipconfig");
+  const cfg = returnConfigFor(/air|badge/i.test(rows[0]?.kit_name || "") ? "air" : "water");
+  let label;
+  try {
+    label = await createReturnLabel({ ...from, email: rows[0]?.email || "" }, cfg);
+  } catch (e) {
+    redirect(`/fulfillment?tab=orders&error=${encodeURIComponent(e?.message || "Could not buy the return label. Please try again.")}`);
+  }
+  await sql`alter table orders add column if not exists return_tracking_number text`;
+  await sql`alter table orders add column if not exists return_label_url text`;
+  await sql`update orders set return_tracking_number=${label.tracking || null}, return_label_url=${label.labelUrl || null} where id=${id}`;
+  if (sampleId && label.tracking) {
+    await sql`update sample_registrations set tracking_number=${label.tracking} where sample_id=${sampleId}`.catch(() => {});
+  }
+  if (label.tracking) await registerTracking(label.tracking).catch(() => {});
+  redirect(`/fulfillment?tab=orders&ok=${encodeURIComponent("Return label purchased" + (label.tracking ? " — " + label.tracking : "") + ". Print it or send the link to the customer.")}`);
 }
 
 // Advance the sample to "Received by Lab" straight from the fulfillment card —

@@ -5,7 +5,7 @@ import { upsConfigured } from "@/lib/ups";
 import { recentEmailFailures } from "@/lib/email/log";
 import { shippoAccountInfo } from "@/lib/shipping";
 import { abandonedStats, MAILING_ADDRESS, COMEBACK_CODE } from "@/lib/abandoned";
-import { fulfillLogin, fulfillLogout, setOrderStatus, saveOutboundTracking, saveReturnTracking, markReceivedByLab, fulfillAttachResult, buyOutboundLabel, refreshTracking } from "@/app/actions/fulfill";
+import { fulfillLogin, fulfillLogout, setOrderStatus, saveOutboundTracking, saveReturnTracking, markReceivedByLab, fulfillAttachResult, buyOutboundLabel, buyReturnLabelForOrder, refreshTracking } from "@/app/actions/fulfill";
 import { getTrackingMany, cleanTracking, carrierFor } from "@/lib/tracking";
 import { buildJourney } from "@/lib/journey";
 import { processDeliveries } from "@/lib/deliveries";
@@ -165,6 +165,8 @@ async function OrdersView({ ok, error }) {
   try {
     await sql`alter table orders add column if not exists tracking_number text`;
     await sql`alter table orders add column if not exists outbound_label_url text`;
+    await sql`alter table orders add column if not exists return_tracking_number text`;
+    await sql`alter table orders add column if not exists return_label_url text`;
   } catch {}
   // Newly delivered kits: mark them and send the "your kit arrived" email (once).
   await processDeliveries();
@@ -174,14 +176,14 @@ async function OrdersView({ ok, error }) {
     orders = await sql`
         select id, stripe_session_id, email, customer_name, amount_total, currency,
                kit_name, quantity, ship_name, ship_address, phone, status, created_at, shipped_at,
-               tracking_number, outbound_label_url
+               tracking_number, outbound_label_url, return_tracking_number, return_label_url
         from orders
         order by case status when 'new' then 0 when 'shipped' then 1 else 2 end, created_at desc`;
   } catch {
     orders = await sql`
         select id, stripe_session_id, email, customer_name, amount_total, currency,
                kit_name, quantity, ship_name, ship_address, phone, status, created_at, shipped_at,
-               null as tracking_number, null as outbound_label_url
+               null as tracking_number, null as outbound_label_url, null as return_tracking_number, null as return_label_url
         from orders
         order by case status when 'new' then 0 when 'shipped' then 1 else 2 end, created_at desc`;
   }
@@ -219,16 +221,18 @@ async function OrdersView({ ok, error }) {
     const regs = regsByEmail.get(normEmail(o.email)) || [];
     return regs.find((r) => r.tracking_number) || regs[0] || null;
   };
+  const backNo = (o) => returnRegFor(o)?.tracking_number || o.return_tracking_number || "";
   const live = await getTrackingMany(
-    orders.flatMap((o) => [o.tracking_number, returnRegFor(o)?.tracking_number]).filter(Boolean)
+    orders.flatMap((o) => [o.tracking_number, backNo(o)]).filter(Boolean)
   );
   const journeys = orders.map((o) => {
     const reg = returnRegFor(o);
+    const bn = backNo(o);
     return buildJourney({
       order: o,
       out: o.tracking_number ? live.get(cleanTracking(o.tracking_number)) || null : null,
       reg,
-      back: reg?.tracking_number ? live.get(cleanTracking(reg.tracking_number)) || null : null,
+      back: bn ? live.get(cleanTracking(bn)) || null : null,
     });
   });
   const deliveredCount = journeys.filter((j) => j.delivered).length;
@@ -252,7 +256,7 @@ async function OrdersView({ ok, error }) {
           {orders.map((o, i) => {
             const regs = regsByEmail.get(normEmail(o.email)) || [];
             const returnReg = regs.find((r) => r.tracking_number) || regs[0] || null;
-            const returnTracking = returnReg?.tracking_number || "";
+            const returnTracking = returnReg?.tracking_number || o.return_tracking_number || "";
             const shipTo = parseShipAddress(o.ship_address);
             return (
               <div className="ocard" key={o.id}>
@@ -324,14 +328,38 @@ async function OrdersView({ ok, error }) {
                   </div>
                   <div className="ot ot-lab">
                     <div className="ot-k">🧪 To lab <span className="ot-dir">(return)</span></div>
+                    {o.return_label_url && (
+                      <a className="btn btn-primary btn-sm" href={o.return_label_url} target="_blank" rel="noopener">🖨️ Print Return Label</a>
+                    )}
                     {returnTracking && <TrackLink number={returnTracking} />}
-                    {returnReg ? (
-                      <>
-                        <form action={saveReturnTracking} className="ot-form">
-                          <input type="hidden" name="sample_id" value={returnReg.sample_id} />
-                          <input className="ot-input mono" name="tracking" defaultValue={returnTracking} placeholder="Paste UPS tracking #" />
-                          <button className={`btn btn-sm ${returnTracking ? "btn-ghost" : "btn-primary"}`} type="submit">{returnTracking ? "Update" : "Save"}</button>
+                    {!o.return_label_url && (
+                      <details className="prog-attach">
+                        <summary>🏷️ Buy return label (customer → lab)</summary>
+                        <form action={buyReturnLabelForOrder} className="lblform">
+                          <input type="hidden" name="id" value={o.id} />
+                          {returnReg && <input type="hidden" name="sample_id" value={returnReg.sample_id} />}
+                          <div className="sub">Return from (the customer&rsquo;s address):</div>
+                          <input className="ot-input" name="name" defaultValue={o.ship_name || o.customer_name || ""} placeholder="Full name" />
+                          <input className="ot-input" name="street1" defaultValue={shipTo.street1} placeholder="Street address" />
+                          <input className="ot-input" name="street2" defaultValue={shipTo.street2} placeholder="Apt / unit (optional)" />
+                          <div className="lblrow">
+                            <input className="ot-input" name="city" defaultValue={shipTo.city} placeholder="City" />
+                            <input className="ot-input" name="state" defaultValue={shipTo.state} placeholder="ST" maxLength={2} style={{ maxWidth: 58 }} />
+                            <input className="ot-input" name="zip" defaultValue={shipTo.zip} placeholder="ZIP" style={{ maxWidth: 92 }} />
+                          </div>
+                          <input className="ot-input" name="phone" defaultValue={o.phone || ""} placeholder="Phone (optional)" />
+                          <button className="btn btn-primary btn-sm" type="submit">Buy return label →</button>
+                          <div className="sub">Goes to {/air|badge/i.test(o.kit_name || "") ? "AT Labs (air)" : "LIAL (water)"}. Print it, or email/text the link to the customer.</div>
                         </form>
+                      </details>
+                    )}
+                    <form action={saveReturnTracking} className="ot-form">
+                      {returnReg ? <input type="hidden" name="sample_id" value={returnReg.sample_id} /> : <input type="hidden" name="order_id" value={o.id} />}
+                      <input className="ot-input mono" name="tracking" defaultValue={returnTracking} placeholder="…or paste return tracking #" />
+                      <button className={`btn btn-sm ${returnTracking ? "btn-ghost" : "btn-primary"}`} type="submit">{returnTracking ? "Update" : "Save"}</button>
+                    </form>
+                    {returnReg && (
+                      <>
                         <div className="ot-or">or</div>
                         {statusIndex(returnReg.status) >= 4 ? (
                           <div className="ot-received">✓ Received by lab</div>
@@ -341,14 +369,9 @@ async function OrdersView({ ok, error }) {
                             <button className="btn btn-ghost btn-sm" type="submit">✓ Mark received by lab</button>
                           </form>
                         )}
-                        <div className="sub">Enter tracking if you send the return label — or just mark it received once it arrives at the lab.</div>
-                      </>
-                    ) : (
-                      <>
-                        <TrackLink number={returnTracking} />
-                        <div className="sub">No registered kit for this customer yet, so there&rsquo;s no sample to attach return tracking to.</div>
                       </>
                     )}
+                    {!returnReg && <div className="sub">Kit not registered yet — tracking is saved on the order and the progress bar follows it.</div>}
                   </div>
                 </div>
 
