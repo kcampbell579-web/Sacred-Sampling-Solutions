@@ -4,6 +4,7 @@
 // → Environment Variables). Use your LIVE token (shippo_live_…) to buy real
 // labels; a TEST token (shippo_test_…) returns a sample label without charging.
 import { LAB_ADDRESS, PARCEL, CARRIERS, SHIP_FROM, OUTBOUND_PARCEL } from "./shipconfig";
+import { upsConfigured, createUpsLabel } from "./ups";
 
 const BASE = "https://api.goshippo.com";
 
@@ -72,6 +73,7 @@ async function buyCheapest(rates) {
 export async function createReturnLabel(customer, opts = {}) {
   const addressTo = opts.address || LAB_ADDRESS;
   const parcel = opts.parcel || PARCEL;
+  if (upsConfigured()) return createUpsLabel({ from: customer, to: addressTo, parcel, isReturn: true });
   const shipment = await shippo("/shipments/", {
     address_from: { country: "US", ...customer },
     address_to: addressTo,
@@ -95,6 +97,7 @@ export async function createReturnLabel(customer, opts = {}) {
 // Returns { carrier, service, rate, tracking, labelUrl }.
 export async function createOutboundLabel(to, opts = {}) {
   const parcel = opts.parcel || OUTBOUND_PARCEL;
+  if (upsConfigured()) return createUpsLabel({ from: SHIP_FROM, to, parcel });
   const shipment = await shippo("/shipments/", {
     address_from: { country: "US", ...SHIP_FROM },
     address_to: { country: "US", ...to },
@@ -143,29 +146,4 @@ export async function shippoAccountInfo() {
     info.error = e?.message || "Could not reach Shippo.";
   }
   return info;
-}
-
-// Switch a Shippo carrier account on (e.g. Shippo's own UPS account). Returns { ok, error }.
-export async function activateCarrierAccount(id) {
-  try {
-    const get = await fetch(BASE + "/carrier_accounts/" + encodeURIComponent(id), {
-      headers: { Authorization: "ShippoToken " + token() }, cache: "no-store",
-    });
-    const acct = await get.json().catch(() => ({}));
-    if (!get.ok) return { ok: false, error: acct?.detail || `Shippo returned HTTP ${get.status}.` };
-    const res = await fetch(BASE + "/carrier_accounts/" + encodeURIComponent(id), {
-      method: "PUT",
-      headers: { Authorization: "ShippoToken " + token(), "Content-Type": "application/json" },
-      body: JSON.stringify({ carrier: acct.carrier, account_id: acct.account_id, active: true, parameters: acct.parameters || {} }),
-      cache: "no-store",
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      const m = data?.detail || data?.__all__ || data;
-      return { ok: false, error: typeof m === "string" ? m : JSON.stringify(m) };
-    }
-    return { ok: !!data.active, error: data.active ? null : "Shippo did not switch it on." };
-  } catch (e) {
-    return { ok: false, error: e?.message || "Could not reach Shippo." };
-  }
 }

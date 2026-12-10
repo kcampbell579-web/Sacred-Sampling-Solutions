@@ -1,6 +1,7 @@
 import { sql } from "@/lib/db";
 import { fulfillConfigured, fulfillAuthed } from "@/lib/fulfillauth";
-import { sendTestEmail, activateShippoCarrier } from "@/app/actions/fulfill";
+import { sendTestEmail, testUps } from "@/app/actions/fulfill";
+import { upsConfigured } from "@/lib/ups";
 import { recentEmailFailures } from "@/lib/email/log";
 import { shippoAccountInfo } from "@/lib/shipping";
 import { abandonedStats, MAILING_ADDRESS, COMEBACK_CODE } from "@/lib/abandoned";
@@ -293,7 +294,7 @@ async function OrdersView({ ok, error }) {
                   <div className="ot ot-out">
                     <div className="ot-k">📦 To customer <span className="ot-dir">(outbound)</span></div>
                     {o.outbound_label_url && (
-                      <a className="btn btn-primary btn-sm" href={o.outbound_label_url} target="_blank" rel="noopener">🖨️ Print UPS label (PDF)</a>
+                      <a className="btn btn-primary btn-sm" href={o.outbound_label_url} target="_blank" rel="noopener">🖨️ Print UPS Label</a>
                     )}
                     {o.tracking_number ? (
                       <TrackLink number={o.tracking_number} />
@@ -495,7 +496,18 @@ async function DashboardView({ ok, error }) {
         )}
       </div>
       <div className={`card email-health${!ship.set || ship.error || ship.kind !== "live" ? " bad" : ""}`}>
-        <div className="sh">Shipping (Shippo)</div>
+        <div className="eh-row">
+          <div>
+            <div className="sh">Shipping</div>
+            <p className="muted" style={{ fontSize: ".86rem", margin: "4px 0 0" }}>
+              {upsConfigured()
+                ? <><b>Direct UPS connected</b> (account ending <span className="mono">…{(process.env.UPS_ACCOUNT_NUMBER || "").trim().slice(-3)}</span>). Labels are bought straight from UPS; Shippo is not used.</>
+                : "Direct UPS is not set up yet (add UPS_CLIENT_ID, UPS_CLIENT_SECRET and UPS_ACCOUNT_NUMBER in Vercel). Labels go through Shippo until then."}
+            </p>
+          </div>
+          {upsConfigured() && <form action={testUps}><button className="btn btn-ghost btn-sm" type="submit">Test UPS Connection</button></form>}
+        </div>
+        <div className="sh" style={{ marginTop: 12 }}>Shippo</div>
         <p className="muted" style={{ fontSize: ".86rem", margin: "4px 0 0" }}>
           {!ship.set
             ? "SHIPPO_API_TOKEN is not set in Vercel (portal project), so labels can't be bought."
@@ -506,12 +518,6 @@ async function DashboardView({ ok, error }) {
           <ul className="eh-list">
             {ship.carriers.filter((c) => c.code.toLowerCase() === "ups" || /^UPS$/i.test(c.carrier)).map((c, i) => (
               <li key={i}><b>{c.carrier}</b>{c.accountId ? <> · account <span className="mono">{c.accountId}</span></> : null}{c.shippoAccount ? " · Shippo's discounted account" : " · your own carrier account"} · {c.active ? "active" : "inactive"}
-                {!c.active && c.shippoAccount && c.id && (
-                  <form action={activateShippoCarrier} style={{ display: "inline", marginLeft: 8 }}>
-                    <input type="hidden" name="id" value={c.id} /><input type="hidden" name="name" value={c.carrier} />
-                    <button className="btn btn-primary btn-sm" type="submit">Activate</button>
-                  </form>
-                )}
               </li>
             ))}
           </ul>
