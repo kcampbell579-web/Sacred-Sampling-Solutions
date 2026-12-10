@@ -131,6 +131,8 @@ export async function shippoAccountInfo() {
       info.error = typeof msg === "string" ? msg : JSON.stringify(msg);
     } else {
       info.carriers = (data.results || []).map((c) => ({
+        id: c.object_id,
+        code: c.carrier || "",
         carrier: c.carrier_name || c.carrier || "carrier",
         accountId: c.account_id || "",
         active: !!c.active,
@@ -143,33 +145,27 @@ export async function shippoAccountInfo() {
   return info;
 }
 
-// Identifies which Shippo account the portal is connected to, without ever
-// exposing the token: key kind (live/test), last 4 characters, and the
-// carrier accounts that token can use. Never throws.
-export async function shippoAccountInfo() {
-  const t = process.env.SHIPPO_API_TOKEN || "";
-  if (!t) return { set: false };
-  const kind = t.startsWith("shippo_live_") ? "live" : t.startsWith("shippo_test_") ? "test" : "unknown";
-  const info = { set: true, kind, last4: t.slice(-4), carriers: [], error: null };
+// Switch a Shippo carrier account on (e.g. Shippo's own UPS account). Returns { ok, error }.
+export async function activateCarrierAccount(id) {
   try {
-    const res = await fetch(BASE + "/carrier_accounts?results=25", {
-      headers: { Authorization: "ShippoToken " + t },
+    const get = await fetch(BASE + "/carrier_accounts/" + encodeURIComponent(id), {
+      headers: { Authorization: "ShippoToken " + token() }, cache: "no-store",
+    });
+    const acct = await get.json().catch(() => ({}));
+    if (!get.ok) return { ok: false, error: acct?.detail || `Shippo returned HTTP ${get.status}.` };
+    const res = await fetch(BASE + "/carrier_accounts/" + encodeURIComponent(id), {
+      method: "PUT",
+      headers: { Authorization: "ShippoToken " + token(), "Content-Type": "application/json" },
+      body: JSON.stringify({ carrier: acct.carrier, account_id: acct.account_id, active: true, parameters: acct.parameters || {} }),
       cache: "no-store",
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      const msg = data?.detail || `Shippo returned HTTP ${res.status}.`;
-      info.error = typeof msg === "string" ? msg : JSON.stringify(msg);
-    } else {
-      info.carriers = (data.results || []).map((c) => ({
-        carrier: c.carrier_name || c.carrier || "carrier",
-        accountId: c.account_id || "",
-        active: !!c.active,
-        shippoAccount: !!c.is_shippo_account,
-      }));
+      const m = data?.detail || data?.__all__ || data;
+      return { ok: false, error: typeof m === "string" ? m : JSON.stringify(m) };
     }
+    return { ok: !!data.active, error: data.active ? null : "Shippo did not switch it on." };
   } catch (e) {
-    info.error = e?.message || "Could not reach Shippo.";
+    return { ok: false, error: e?.message || "Could not reach Shippo." };
   }
-  return info;
 }
