@@ -87,7 +87,7 @@ export default async function ShippingPage({ searchParams }) {
                 <div className="lrow"><span className="lk">Carrier</span><span>{[ship.carrier, ship.service].filter(Boolean).join(" · ") || "UPS"}</span></div>
                 <div className="lrow"><span className="lk">Tracking</span><span className="trk">{ship.tracking || "—"}</span></div>
               </div>
-              <a className="btn btn-primary btn-block mt" href={ship.label_url} target="_blank" rel="noopener">Print my UPS label (PDF)</a>
+              <a className="btn btn-primary btn-block mt" href={ship.label_url} target="_blank" rel="noopener">Print My UPS Label</a>
               <form action={markShipped} style={{ marginTop: 12 }}>
                 <input type="hidden" name="sample_id" value={id} />
                 {isAir && (

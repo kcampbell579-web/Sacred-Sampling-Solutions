@@ -223,12 +223,11 @@ export async function sendTestEmail() {
   redirect(`/fulfillment?${r.ok ? "ok" : "error"}=${encodeURIComponent(msg)}`);
 }
 
-export async function activateShippoCarrier(formData) {
+export async function testUps() {
   if (!fulfillAuthed()) redirect("/fulfillment");
-  const { activateCarrierAccount } = await import("@/lib/shipping");
-  const id = (formData.get("id") || "").toString();
-  const name = (formData.get("name") || "carrier").toString();
-  const r = await activateCarrierAccount(id);
-  const msg = r.ok ? `${name} (Shippo account) is now active. Try Buy Label again.` : `Shippo would not activate ${name}: ${r.error}`;
+  const { testUpsConnection } = await import("@/lib/ups");
+  const { LAB_ADDRESS } = await import("@/lib/shipconfig");
+  const r = await testUpsConnection(LAB_ADDRESS);
+  const msg = r.ok ? `UPS connection works. Ground rate to the lab: $${r.rate || "?"}. Labels will now be bought straight from UPS.` : `UPS check failed: ${r.error}`;
   redirect(`/fulfillment?${r.ok ? "ok" : "error"}=${encodeURIComponent(msg)}`);
 }
