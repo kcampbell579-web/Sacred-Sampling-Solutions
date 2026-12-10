@@ -30,7 +30,7 @@ export async function createPasswordToken(userId, days = 14) {
 export async function ensureAccountForEmail({ email, name, phone }) {
   const em = String(email || "").trim().toLowerCase();
   if (!em) return null;
-  const existing = await sql`select id from users where email=${em}`;
+  const existing = await sql`select id from users where lower(email)=${em}`;
   if (existing.length) return { userId: existing[0].id, isNew: false, token: null };
   // Unusable random password; the customer sets a real one via the emailed link.
   const placeholder = hashPassword(randomBytes(24).toString("hex"));

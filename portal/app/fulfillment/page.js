@@ -21,6 +21,7 @@ import { staffReply, staffSetStatus } from "@/app/actions/messages";
 import { listSamples, sampleCounts, SAMPLE_FILTERS } from "@/lib/samples";
 import { deleteSampleId } from "@/app/actions/labels";
 import ConfirmButton from "@/components/ConfirmButton";
+import { staffSetPassword, staffResetLink, staffEmailReset } from "@/app/actions/accounts";
 import {
   ensureAffiliateTables, suggestCode, commissionState,
   HOLD_DAYS, MIN_PAYOUT_CENTS, PAYOUT_METHODS, COMMISSION_RATE, CUSTOMER_DISCOUNT_CENTS,
@@ -79,7 +80,7 @@ function JourneyBar({ journey }) {
   );
 }
 
-const TABS = [["dashboard", "Dashboard"], ["orders", "Orders"], ["samples", "Samples"], ["messages", "Messages"], ["leads", "Leads"], ["campaigns", "Campaigns"], ["affiliates", "Affiliates"]];
+const TABS = [["dashboard", "Dashboard"], ["orders", "Orders"], ["samples", "Samples"], ["messages", "Messages"], ["leads", "Leads"], ["accounts", "Accounts"], ["campaigns", "Campaigns"], ["affiliates", "Affiliates"]];
 
 export default async function Fulfillment({ searchParams }) {
   const ok = (searchParams?.ok || "").toString();
@@ -90,7 +91,7 @@ export default async function Fulfillment({ searchParams }) {
   const msgCounts = authed ? await threadCounts() : { unread: 0 };
   const thread = (searchParams?.t || "").toString();
   const q = (searchParams?.q || "").toString();
-  const title = tab === "orders" ? "Orders" : tab === "samples" ? "Sample Numbers" : tab === "messages" ? "Messages" : tab === "leads" ? "Leads" : tab === "campaigns" ? "Campaigns" : tab === "affiliates" ? "Affiliates" : "Dashboard";
+  const title = tab === "orders" ? "Orders" : tab === "samples" ? "Sample Numbers" : tab === "messages" ? "Messages" : tab === "leads" ? "Leads" : tab === "accounts" ? "Customer Accounts" : tab === "campaigns" ? "Campaigns" : tab === "affiliates" ? "Affiliates" : "Dashboard";
 
   return (
     <main className="page">
@@ -144,6 +145,8 @@ export default async function Fulfillment({ searchParams }) {
           <MessagesView status={type} thread={thread} ok={ok} error={error} />
         ) : tab === "leads" ? (
           <LeadsView type={type} ok={ok} error={error} />
+        ) : tab === "accounts" ? (
+          <AccountsView q={q} link={(searchParams?.link || "").toString()} ok={ok} error={error} />
         ) : tab === "campaigns" ? (
           <CampaignsView ok={ok} error={error} />
         ) : tab === "affiliates" ? (
@@ -558,6 +561,65 @@ async function DashboardView({ ok, error }) {
 }
 
 // ── Samples tab: every Sample ID issued on labels or registered by a customer ─
+async function AccountsView({ q, link, ok, error }) {
+  let rows = [];
+  try {
+    const like = `%${q.trim().toLowerCase()}%`;
+    rows = q.trim()
+      ? await sql`select id, name, email, created_at from users where lower(email) like ${like} or lower(name) like ${like} order by created_at desc limit 100`
+      : await sql`select id, name, email, created_at from users order by created_at desc limit 100`;
+  } catch {}
+  return (
+    <>
+      {ok && <div className="alert alert-ok">{ok}{link && <div style={{ marginTop: 8 }}><input readOnly value={link} className="mono" style={{ width: "100%" }} aria-label="Reset link" /></div>}</div>}
+      {error && <div className="alert alert-error">{error}</div>}
+      <div className="card" style={{ marginBottom: 14 }}>
+        <p className="muted" style={{ fontSize: ".88rem", margin: 0 }}>
+          Find an account, then either <b>set a new password</b> right here (tell the customer what it is), <b>get a reset link</b> to copy into a text or email, or <b>email the reset link</b> to them.
+        </p>
+      </div>
+      <div className="smp-bar">
+        <form className="smp-search" action="/fulfillment" method="get">
+          <input type="hidden" name="tab" value="accounts" />
+          <input type="search" name="q" defaultValue={q} placeholder="Search email or name" aria-label="Search accounts" />
+          <button className="btn btn-ghost btn-sm" type="submit">Search</button>
+        </form>
+      </div>
+      {!rows.length ? (
+        <div className="card"><p className="muted">{q ? `No accounts match “${q}”.` : "No customer accounts yet."}</p></div>
+      ) : (
+        <div className="card lead-card smp-card">
+          <table className="leadtable smp-table">
+            <thead><tr><th>Account</th><th>Created</th><th>Set New Password</th><th>Reset Link</th></tr></thead>
+            <tbody>
+              {rows.map((u) => (
+                <tr key={u.id}>
+                  <td>{u.name || "—"}<div className="mono smp-email">{u.email}</div></td>
+                  <td>{fmtDate(u.created_at)}</td>
+                  <td>
+                    <form action={staffSetPassword} style={{ display: "flex", gap: 6 }}>
+                      <input type="hidden" name="id" value={u.id} />
+                      <input type="hidden" name="q" value={q} />
+                      <input name="password" type="text" minLength={8} required placeholder="8+ characters" autoComplete="off" style={{ minWidth: 120 }} />
+                      <button className="btn btn-primary btn-sm" type="submit">Set</button>
+                    </form>
+                  </td>
+                  <td>
+                    <div style={{ display: "flex", gap: 6 }}>
+                      <form action={staffResetLink}><input type="hidden" name="id" value={u.id} /><input type="hidden" name="q" value={q} /><button className="btn btn-ghost btn-sm" type="submit">Get Link</button></form>
+                      <form action={staffEmailReset}><input type="hidden" name="id" value={u.id} /><input type="hidden" name="q" value={q} /><button className="btn btn-ghost btn-sm" type="submit">Email It</button></form>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </>
+  );
+}
+
 async function SamplesView({ filter, q, ok, error }) {
   const counts = await sampleCounts();
   const rows = await listSamples({ filter, q });
