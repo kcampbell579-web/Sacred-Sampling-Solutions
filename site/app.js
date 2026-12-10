@@ -277,7 +277,7 @@
     panel.setAttribute('aria-label', 'Help');
     panel.hidden = true;
     panel.innerHTML =
-      '<div class="help-head"><div><b>How can we help?</b><span>Tap a question, send us a message, or request a call.</span></div>' +
+      '<div class="help-head"><div><b>How Can We Help?</b><span>Tap a question, send us a message, or request a call.</span></div>' +
       '<button type="button" class="help-x" aria-label="Close help">&times;</button></div>' +
       '<div class="help-body">' +
         '<div class="help-faq">' +
@@ -305,7 +305,7 @@
           '<select name="time"><option value="">Best time to call…</option><option>Morning</option><option>Afternoon</option><option>Evening</option></select>' +
           '<input name="email" type="email" inputmode="email" placeholder="Email (optional)" autocomplete="email">' +
           '<div class="help-err" hidden>Please add your name and phone.</div>' +
-          '<button type="submit" class="btn btn-primary btn-block">Request my call</button>' +
+          '<button type="submit" class="btn btn-primary btn-block">Request My Call</button>' +
         '</form>' +
       '</div>' +
       '<div class="help-foot"><button type="button" class="help-msgbtn">✉️ Send a Message</button><button type="button" class="help-callbtn">📞 Request a Call</button>' +
@@ -491,7 +491,7 @@
     drawer.innerHTML =
       '<div class="cart-overlay" data-act="close"></div>' +
       '<aside class="cart-panel" role="dialog" aria-modal="true" aria-label="Your cart">' +
-        '<div class="cart-head"><h2>Your cart</h2>' +
+        '<div class="cart-head"><h2>Your Cart</h2>' +
         '<button type="button" class="cart-x" data-act="close" aria-label="Close cart">&times;</button></div>' +
         '<div class="cart-body"></div>' +
         '<div class="cart-foot">' +
@@ -553,7 +553,7 @@
       subAmt.textContent = money(subtotalCents());
       if (!items.length) {
         body.innerHTML = '<div class="cart-empty"><p>Your cart is empty.</p>' +
-          '<a class="btn btn-ghost" href="/kits" data-act="close">Browse test kits</a></div>';
+          '<a class="btn btn-ghost" href="/kits" data-act="close">Browse Test Kits</a></div>';
         checkoutBtn.disabled = true;
         return;
       }
@@ -711,11 +711,11 @@
         if (window.fbq) window.fbq('track', 'Lead');
         ov.querySelector('.promo-body').innerHTML =
           '<span class="eyebrow">You\'re in</span>' +
-          '<h3>Your guide is ready &mdash; and here\'s your $10 code</h3>' +
+          '<h3>Your Guide Is Ready &mdash; and Here\'s Your $10 Code</h3>' +
           '<div class="promo-code">' + CODE + '</div>' +
           '<p class="promo-sub">Apply <b>' + CODE + '</b> at checkout for <b>$10 off + free shipping</b> on your first water test.</p>' +
-          '<a class="btn btn-gold" href="' + GUIDE + '" target="_blank" rel="noopener">Download my Water Safety Guide <span class="arrow">&rarr;</span></a>' +
-          '<a class="promo-shop" href="/kits#kits">Shop water kits &rarr;</a>';
+          '<a class="btn btn-gold" href="' + GUIDE + '" target="_blank" rel="noopener">Download My Water Safety Guide <span class="arrow">&rarr;</span></a>' +
+          '<a class="promo-shop" href="/kits#kits">Shop Water Kits &rarr;</a>';
         ov.querySelector('.promo-x') && ov.querySelector('.promo-x').addEventListener('click', close);
       });
     }
@@ -846,7 +846,7 @@
       if (!nd.c && !nd.con) return '';
       var place = [nd.c, nd.s].filter(Boolean).join(', ');
       var dist = (nd.d || nd.d === 0) ? (' &middot; ' + esc(nd.d) + ' mi away') : '';
-      return '<div class="zip-fact"><h4>Nearest documented record</h4>' +
+      return '<div class="zip-fact"><h4>Nearest Documented Record</h4>' +
         '<p><b>' + esc(nd.con || 'Environmental record') + '</b>' + (place ? ' near ' + esc(place) : '') + dist + '.' +
         (nd.ctx ? ' ' + esc(nd.ctx) + '.' : '') + (nd.src ? ' <span class="zip-muted">Source: ' + esc(nd.src) + '</span>' : '') + '</p></div>';
     }
@@ -954,20 +954,20 @@
       var href = '/' + slug;
       if (kit.buy && kit.price) {
         return '<div class="zip-kit">' +
-          '<div class="zip-kit-tag">Recommended starting point</div>' +
+          '<div class="zip-kit-tag">Recommended Starting Point</div>' +
           '<div class="zip-kit-row">' +
             '<div><div class="zip-kit-name">' + esc(name) + '</div>' +
             '<div class="zip-kit-price">$' + kit.price + '</div></div>' +
-            '<button type="button" class="btn btn-gold" data-zipbuy="' + esc(slug) + '" data-zipname="' + esc(name) + '" data-zipprice="' + kit.price + '">Add to cart <span class="arrow">&rarr;</span></button>' +
+            '<button type="button" class="btn btn-gold" data-zipbuy="' + esc(slug) + '" data-zipname="' + esc(name) + '" data-zipprice="' + kit.price + '">Add to Cart <span class="arrow">&rarr;</span></button>' +
           '</div>' +
-          '<a class="zip-kit-learn" href="' + href + '">See what this kit covers &rarr;</a>' +
+          '<a class="zip-kit-learn" href="' + href + '">See What This Kit Covers &rarr;</a>' +
         '</div>';
       }
       return '<div class="zip-kit">' +
-        '<div class="zip-kit-tag">Recommended starting point</div>' +
+        '<div class="zip-kit-tag">Recommended Starting Point</div>' +
         '<div class="zip-kit-row">' +
           '<div><div class="zip-kit-name">' + esc(name) + '</div>' +
-          '<div class="zip-kit-price muted">See kit page</div></div>' +
+          '<div class="zip-kit-price muted">See Kit Page</div></div>' +
           '<a class="btn btn-gold" href="' + href + '">View the ' + esc(name) + ' <span class="arrow">&rarr;</span></a>' +
         '</div>' +
       '</div>';
@@ -989,9 +989,9 @@
     }
     function specialOrderCard(concern, zip) {
       return '<div class="zip-kit zip-kit-neutral">' +
-        '<div class="zip-kit-tag">Special order</div>' +
+        '<div class="zip-kit-tag">Special Order</div>' +
         '<p class="zip-muted">None of our standard kits analyze ' + esc(concern) + '. We can often arrange the right laboratory test as a special order &mdash; send us a quick note and we&rsquo;ll reply with options and pricing.</p>' +
-        '<a class="btn btn-gold" href="' + specialOrderHref(concern, zip) + '">Request a special order <span class="arrow">&rarr;</span></a>' +
+        '<a class="btn btn-gold" href="' + specialOrderHref(concern, zip) + '">Request a Special Order <span class="arrow">&rarr;</span></a>' +
         '<p class="zip-muted" style="margin-top:8px;font-size:.8rem">Or email <a href="mailto:' + SUPPORT + '">' + SUPPORT + '</a></p>' +
       '</div>';
     }
@@ -1083,13 +1083,13 @@
     function eduHtml(k) {
       var d = EDU[k]; if (!d) return '';
       var test = d.test || {};
-      var cta = test.kit ? '<a class="btn btn-primary edu-cta" href="/' + esc(test.kit) + '">View testing options <span class="arrow">&rarr;</span></a>' : '';
+      var cta = test.kit ? '<a class="btn btn-primary edu-cta" href="/' + esc(test.kit) + '">View Testing Options <span class="arrow">&rarr;</span></a>' : '';
       return '<div class="edu-head"><span class="edu-eyebrow">Environmental concern</span><h3 id="eduTitle">' + esc(d.t) + '</h3></div>' +
         eduSec('What is it?', d.what) +
         eduSec('Where does it come from?', d.src) +
         eduSec('Why does it matter?', d.why) +
         eduSec('How can it get into drinking water?', d.path) +
-        '<div class="edu-sec"><h4>How can I test for it?</h4><p>' + (test.txt || '') + '</p>' + cta +
+        '<div class="edu-sec"><h4>How Can I Test for It?</h4><p>' + (test.txt || '') + '</p>' + cta +
           '<p class="edu-special">Need a test we don&rsquo;t list? <a href="' + specialOrderHref(d.t, '') + '">Request a special order</a></p></div>' +
         (d.ref ? '<p class="edu-ref">Sources: ' + esc(d.ref) + '</p>' : '');
     }
@@ -1132,7 +1132,7 @@
               '<h2>' + esc(place) + (rec.co ? ' &middot; ' + esc(rec.co) + ' County' : '') + '</h2>' +
             '</div>' +
             '<div class="zip-signal">' +
-              '<span class="zip-signal-label">Data coverage</span>' +
+              '<span class="zip-signal-label">Data Coverage</span>' +
               '<b class="zip-cov ' + covClass(rec.cov) + '">' + esc(rec.cov || 'Limited') + '</b>' +
             '</div>' +
           '</div>' +
@@ -1149,28 +1149,28 @@
 
           statRow(rec) +
 
-          (function () { var ch = conceptChips(rec); return ch ? '<div class="zip-fact"><h4>Environmental concerns identified nearby</h4><div class="zip-chips">' + ch + '</div></div>' : ''; })() +
+          (function () { var ch = conceptChips(rec); return ch ? '<div class="zip-fact"><h4>Environmental Concerns Identified Nearby</h4><div class="zip-chips">' + ch + '</div></div>' : ''; })() +
           nearestCard(rec) +
 
           '<div class="zip-source-toggle">' +
             '<span>Your water comes from:</span>' +
             '<div class="zip-seg" role="group" aria-label="Water source">' +
-              '<button type="button" class="zip-seg-btn is-on" data-src="city">City / municipal</button>' +
-              '<button type="button" class="zip-seg-btn" data-src="well">Private well</button>' +
+              '<button type="button" class="zip-seg-btn is-on" data-src="city">City / Municipal</button>' +
+              '<button type="button" class="zip-seg-btn" data-src="well">Private Well</button>' +
             '</div>' +
             '<p class="zip-source-note" id="zipSrcNote"></p>' +
           '</div>' +
 
           kitBlock(primary, rec, zip) +
 
-          ((META && META.universal) ? '<div class="zip-fact"><h4>Worth testing almost anywhere</h4><p class="zip-muted">' + esc(META.universal) + '</p></div>' : '') +
+          ((META && META.universal) ? '<div class="zip-fact"><h4>Worth Testing Almost Anywhere</h4><p class="zip-muted">' + esc(META.universal) + '</p></div>' : '') +
           '<p class="zip-disc">' + esc((META && META.disclaimer) || 'Screening uses public environmental records; it does not confirm what is in your home. Only a laboratory test of a sample from your property can do that.') + '</p>' +
 
           '<div class="zip-report">' +
             '<div><b>Want this in writing?</b><span>Email me my area profile and a checklist of what to test.</span></div>' +
             '<form class="zip-report-form" novalidate>' +
               '<input type="email" name="email" inputmode="email" autocomplete="email" placeholder="you@email.com" aria-label="Email" required>' +
-              '<button type="submit" class="btn btn-primary">Email my profile</button>' +
+              '<button type="submit" class="btn btn-primary">Email My Profile</button>' +
               '<span class="zip-report-msg" hidden></span>' +
             '</form>' +
           '</div>' +
@@ -1235,10 +1235,10 @@
     function notFound(zip) {
       results.innerHTML =
         '<div class="zip-card zip-card-empty reveal in">' +
-          '<h2>We don’t have area data for ' + esc(zip) + ' yet.</h2>' +
+          '<h2>We Don’t Have Area Data for ' + esc(zip) + ' yet.</h2>' +
           '<p>That doesn’t mean your area is clear &mdash; it just means we don’t have a public-record match to show. The surest answer is always a laboratory test of your own water.</p>' +
-          '<div class="hero-cta"><a class="btn btn-gold btn-lg" href="/quiz">Find my test <span class="arrow">&rarr;</span></a>' +
-          '<a class="btn btn-ghost btn-lg" href="/kits">Browse all kits</a></div>' +
+          '<div class="hero-cta"><a class="btn btn-gold btn-lg" href="/quiz">Find My Test <span class="arrow">&rarr;</span></a>' +
+          '<a class="btn btn-ghost btn-lg" href="/kits">Browse All Kits</a></div>' +
         '</div>';
       results.hidden = false;
       results.scrollIntoView({ behavior: 'smooth', block: 'start' });
