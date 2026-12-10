@@ -21,10 +21,10 @@ export function deliveredEmailHtml(name) {
 <div style="display:none;max-height:0;overflow:hidden;opacity:0;">I see your kit was delivered! Here&rsquo;s how to get started &mdash; and just reply if you have any questions.</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#eef4fb;"><tr><td align="center" style="padding:24px 12px;">
 <table role="presentation" width="640" cellpadding="0" cellspacing="0" border="0" class="container" style="width:640px;max-width:640px;background:#ffffff;border-radius:18px;overflow:hidden;">
-  <tr><td class="px-40" style="padding:24px 36px;border-bottom:1px solid #e8eef6;">
+  <tr><td bgcolor="#0a1f3d" class="px-40" style="padding:24px 36px;background:#0a1f3d;">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
-      <td valign="middle"><img src="${SITE}/assets/logo-color.png" width="200" alt="Sacred Sampling Solutions" style="display:block;width:200px;max-width:100%;height:auto;border:0;"></td>
-      <td align="right" valign="middle" class="hide-mobile" style="font-size:11px;letter-spacing:2px;color:#7c8da6;font-weight:700;text-transform:uppercase;line-height:1.5;">Cleaner Environments.<br>Healthier Tomorrows.&reg;</td>
+      <td valign="middle"><img src="${SITE}/assets/logo.png" width="200" alt="Sacred Sampling Solutions" style="display:block;width:200px;max-width:100%;height:auto;border:0;"></td>
+      <td align="right" valign="middle" class="hide-mobile" style="font-size:11px;letter-spacing:2px;color:#a9c4e4;font-weight:700;text-transform:uppercase;line-height:1.5;">Cleaner Environments.<br>Healthier Tomorrows.&reg;</td>
     </tr></table>
   </td></tr>
   <tr><td class="px-40" style="padding:34px 36px 8px;">
