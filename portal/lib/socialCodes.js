@@ -10,6 +10,7 @@ export const SOCIAL_CODES = [
   "FAMILY09", "PURPOSE10", "RELIABLE11", "EVERYONE12", "ITSTIME13", "ANSWERS14", "DONTWAIT15", "DMME16",
   "COMMUNITY17", "ONTHEGO18", "REMINDER19", "KNOWLEDGE20", "PROTECT21", "CHANGE22", "NOWTIME23", "FALL24",
   "TAPWATER", "PFAINTEL",
+  "COMEBACK15", // abandoned-cart reminder email
 ];
 
 const msg = (r) => (r && r.data && r.data.error && r.data.error.message) || `Stripe error ${r ? r.status : ""}`;

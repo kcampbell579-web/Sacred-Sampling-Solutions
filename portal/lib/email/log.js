@@ -31,7 +31,7 @@ export async function recentEmailFailures(days = 7) {
 }
 
 // Send through Resend and report the outcome. Returns { ok, status, error }.
-export async function sendViaResend({ kind, to, subject, html, text, replyTo }) {
+export async function sendViaResend({ kind, to, subject, html, text, replyTo, headers }) {
   const key = process.env.RESEND_API_KEY;
   const from = process.env.RESEND_FROM || "Sacred Sampling Solutions <orders@sacredsamplingsolutions.com>";
   if (!key) {
@@ -42,7 +42,7 @@ export async function sendViaResend({ kind, to, subject, html, text, replyTo }) 
     const r = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from, to: [to], subject, html, text, reply_to: replyTo }),
+      body: JSON.stringify({ from, to: [to], subject, html, text, reply_to: replyTo, headers }),
     });
     if (r.ok) return { ok: true, status: r.status };
     let msg = "";

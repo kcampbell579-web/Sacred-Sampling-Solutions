@@ -1,4 +1,5 @@
 import { processDeliveries } from "@/lib/deliveries";
+import { processAbandonedCarts } from "@/lib/abandoned";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -12,5 +13,7 @@ export async function GET(req) {
     return new Response("forbidden", { status: 403 });
   }
   const r = await processDeliveries();
-  return Response.json({ ok: true, ...r });
+  let a = {};
+  try { a = await processAbandonedCarts(); } catch (e) { a = { abandoned: "error", reason: e?.message }; }
+  return Response.json({ ok: true, ...r, ...a });
 }

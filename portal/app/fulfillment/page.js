@@ -2,6 +2,7 @@ import { sql } from "@/lib/db";
 import { fulfillConfigured, fulfillAuthed } from "@/lib/fulfillauth";
 import { sendTestEmail } from "@/app/actions/fulfill";
 import { recentEmailFailures } from "@/lib/email/log";
+import { abandonedStats, MAILING_ADDRESS, COMEBACK_CODE } from "@/lib/abandoned";
 import { fulfillLogin, fulfillLogout, setOrderStatus, saveOutboundTracking, saveReturnTracking, markReceivedByLab, fulfillAttachResult, buyOutboundLabel, refreshTracking } from "@/app/actions/fulfill";
 import { getTrackingMany, cleanTracking, carrierFor } from "@/lib/tracking";
 import { buildJourney } from "@/lib/journey";
@@ -794,7 +795,7 @@ async function LeadsTable({ type }) {
               <td>{l.name || "—"}</td>
               <td className="mono">{l.email || "—"}</td>
               <td>{l.phone || "—"}</td>
-              <td>{[l.message, l.ref ? `ref: ${l.ref}` : "", l.source ? `(${l.source})` : ""].filter(Boolean).join(" · ") || "—"}</td>
+              <td>{[l.message, l.ref ? `ref: ${l.ref}` : "", l.source ? `(${l.source})` : "", l.reminded_at ? `reminder sent ${fmtDate(l.reminded_at)}` : ""].filter(Boolean).join(" · ") || "—"}</td>
             </tr>
           ))}
         </tbody>
@@ -818,6 +819,7 @@ async function CampaignsView({ ok, error }) {
   } catch {}
   const totalOrders = rows.reduce((a, r) => a + r.orders, 0);
   const totalRev = rows.reduce((a, r) => a + Number(r.revenue || 0), 0);
+  const ab = await abandonedStats();
 
   return (
     <>
@@ -831,6 +833,19 @@ async function CampaignsView({ ok, error }) {
           </p>
         </div>
         <form action={createSocialCodesAction}><button className="btn btn-primary btn-sm" type="submit">Create social codes</button></form>
+      </div>
+      <div className={`card${MAILING_ADDRESS ? "" : " email-health bad"}`} style={{ marginBottom: 16 }}>
+        <h2 style={{ margin: 0, fontSize: "1.05rem" }}>Abandoned-cart reminders</h2>
+        {MAILING_ADDRESS ? (
+          <p className="muted" style={{ margin: "4px 0 0", fontSize: ".85rem" }}>
+            On. Shoppers who enter their email at checkout but don&rsquo;t order get one reminder the next day with code <span className="mono">{COMEBACK_CODE}</span> ($15 off, first order). Last 30 days: <b>{ab.sent}</b> sent, <b>{ab.recovered}</b> ordered afterward.
+          </p>
+        ) : (
+          <p style={{ margin: "4px 0 0", fontSize: ".85rem", color: "#7a271a" }}>
+            Paused: marketing emails must include a mailing address. Add <span className="mono">BUSINESS_MAILING_ADDRESS</span> in Vercel (portal project) and redeploy, and reminders start the next day.
+          </p>
+        )}
+        <p className="muted" style={{ margin: "6px 0 0", fontSize: ".8rem" }}>Click <b>Create social codes</b> above once so <span className="mono">{COMEBACK_CODE}</span> exists in Stripe.</p>
       </div>
       <div className="ord-summary">
         <div className="os-card"><div className="os-n">{rows.length}</div><div className="os-l">Codes used</div></div>
