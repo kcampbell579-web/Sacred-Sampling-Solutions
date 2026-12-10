@@ -9,6 +9,7 @@ export const KIT_TYPES = {
   ESS: { code: "ESS", title: "Essentials Water Kit",    slug: "essentials-water",    matrix: "water", panels: ["bacteria", "nitrate", "ph", "hardness"] },
   COM: { code: "COM", title: "Comprehensive Water Kit", slug: "comprehensive-water", matrix: "water", panels: ["metals", "vocs", "chloride", "fluoride"] },
   PFA: { code: "PFA", title: "PFAS Water Kit",          slug: "pfas-water",          matrix: "water", panels: ["pfas"] },
+  MIN: { code: "MIN", title: "Metals & Minerals Water Kit", slug: "metals-minerals-water", matrix: "water", panels: ["metals", "chloride", "fluoride"] },
   PRO: { code: "PRO", title: "Complete Home Inspection Water Kit", slug: "professional", matrix: "water", panels: ["metals", "vocs", "pfas", "nitrate", "bacteria"] },
   // Air badges (passive diffusive monitors). Code NO2 → Sample IDs look like
   // SS-NO2-00001 (the parser accepts the digit in this code).
