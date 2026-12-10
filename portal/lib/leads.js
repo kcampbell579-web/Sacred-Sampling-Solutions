@@ -3,6 +3,7 @@ import { sql } from "@/lib/db";
 // Lead types and their display labels (order = tab order in the Leads menu).
 export const LEAD_TYPES = [
   ["welcome", "Welcome sign-ups"],
+  ["checkout", "Started checkout"],
   ["affiliate", "Affiliates"],
   ["inquiry", "Inquiries"],
   ["callback", "Call-backs"],
