@@ -56,7 +56,7 @@ export default function SampleSteps({ sampleId, kitSlug, status, cocUrl, current
             );
           })}
         </nav>
-        <a className="ssteps-help" href="/instructions">📄 Full collection instructions</a>
+        <a className="ssteps-help" href={slug ? `/instructions/${slug}` : "/instructions"}>📄 Kit instructions (open any time)</a>
       </aside>
       <div className="ssmain">{children}</div>
     </div>
