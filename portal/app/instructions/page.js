@@ -1,5 +1,7 @@
 import { getUser } from "@/lib/auth";
 import Header from "@/components/Header";
+import { sql } from "@/lib/db";
+import { ensureKitTypeSeeds } from "@/lib/kitSeeds";
 
 export const dynamic = "force-dynamic";
 
@@ -31,6 +33,9 @@ const LABEL_EXAMPLE = [
 
 export default async function InstructionsPage() {
   const user = await getUser();
+  await ensureKitTypeSeeds();
+  let kits = [];
+  try { kits = await sql`select title, slug from kit_types order by matrix desc, title`; } catch {}
   return (
     <>
       <Header user={user} />
@@ -43,6 +48,19 @@ export default async function InstructionsPage() {
             <h1 style={{ marginTop: 8 }}>Sample collection instructions</h1>
             <p>Everything you need to collect a clean, valid sample and fill out your label correctly. For the exact steps for your specific kit, open its training page from your dashboard.</p>
           </div>
+
+          {kits.length > 0 && (
+            <div className="card">
+              <span className="eyebrow">Pick your kit</span>
+              <h2 className="mt" style={{ marginBottom: 6 }}>Instructions for Your Kit</h2>
+              <p className="muted" style={{ marginBottom: 14 }}>Open the exact steps for your kit any time — no need to register first.</p>
+              <div className="kitlinks">
+                {kits.map((k) => (
+                  <a key={k.slug} className="kitlink" href={`/instructions/${k.slug}`}>{k.title} <span aria-hidden="true">→</span></a>
+                ))}
+              </div>
+            </div>
+          )}
 
           <div className="freeze-note">
             <span className="freeze-ic">❄️</span>
