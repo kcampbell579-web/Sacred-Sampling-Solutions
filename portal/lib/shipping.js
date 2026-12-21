@@ -85,9 +85,12 @@ export async function createReturnLabel(customer, opts = {}) {
     throw new Error("The lab address for this kit isn't set up yet, so a return label can't be made. Please contact support@sacredsamplingsolutions.com and we'll send one.");
   }
   if (upsConfigured()) return createUpsLabel({ from: customer, to: addressTo, parcel, isReturn: true });
+  // Shippo return labels: give the addresses as the ORIGINAL shipment (lab ->
+  // customer) and Shippo swaps them on the label, so it ships customer -> lab.
+  // (Passing customer -> lab here made Shippo swap it back to the customer.)
   const shipment = await shippo("/shipments/", {
-    address_from: { country: "US", ...customer },
-    address_to: addressTo,
+    address_from: addressTo,
+    address_to: { country: "US", ...customer },
     parcels: [parcel],
     extra: { is_return: true },
     async: false,
