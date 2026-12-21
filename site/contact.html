@@ -56,9 +56,11 @@
 <h2>Mailing Address</h2>
 <p>Sacred Sampling Solutions LLC<br>44 Drake Ave<br>Bellport, NY 11713</p>
 <h2>Send Us a Message</h2>
-<div id="contactThanks" style="display:none;background:var(--brand-wash);border:1px solid var(--brand);color:var(--brand-ink);border-radius:10px;padding:14px 16px;max-width:520px;margin-top:8px">
-  Thanks — your message is on its way. We&rsquo;ll reply to the email you provided.
+<div id="contactThanks" role="status" style="display:none;background:var(--brand-wash);border:2px solid var(--brand);color:var(--brand-ink);border-radius:12px;padding:18px 20px;max-width:520px;margin-top:8px">
+  <div style="font-size:1.15rem;font-weight:800;margin-bottom:4px">&#10003; Message Sent!</div>
+  We got your message and emailed you a confirmation. A real person will reply to the email you provided, usually within one business day. In a hurry? Call <a href="tel:6318752958" style="white-space:nowrap">631-875-2958</a>.
 </div>
+<div id="contactToast" role="status" aria-live="polite" style="display:none;position:fixed;left:16px;right:16px;top:84px;margin:0 auto;width:fit-content;z-index:9999;background:#0a1f3d;color:#fff;padding:14px 22px;border-radius:12px;font-weight:700;box-shadow:0 10px 30px rgba(0,0,0,.25);text-align:center">&#10003; Message sent! Check your inbox for a confirmation.</div>
 <form id="contactForm" action="https://formsubmit.co/info@sacredsamplingsolutions.com" method="POST" style="display:flex;flex-direction:column;gap:12px;max-width:520px;margin-top:8px">
   <input type="hidden" name="_subject" value="New message from sacredsamplingsolutions.com contact form">
   <input type="hidden" name="_template" value="table">
@@ -78,6 +80,8 @@
   function done() {
     if (t) { t.style.display = 'block'; t.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
     if (f) f.style.display = 'none';
+    var toast = document.getElementById('contactToast');
+    if (toast) { toast.style.display = 'block'; setTimeout(function () { toast.style.display = 'none'; }, 6000); }
   }
   if (new URLSearchParams(location.search).get('sent') === '1') done();
   if (!f || !window.fetch) return;
