@@ -16,7 +16,12 @@ export const leadTypeLabel = (t) => (LEAD_TYPES.find(([k]) => k === t) || [t, t]
 // Test/QA submissions (reserved example domains) are never real customers:
 // they are not saved, and any already saved are cleared out.
 const TEST_EMAIL_PATTERN = "@(example\\.(com|org|net)|[^@[:space:]]+\\.(test|invalid|example))$";
-export const isTestEmail = (e) => /@(example\.(com|org|net)|[^@\s]+\.(test|invalid|example))$/i.test(String(e || "").trim());
+export const isTestEmail = (e) => /@(example\.(com|org|net)|[^@\s]+\.(test|invalid|example))$/i.test(String(e || "").trim()) || /^a@b\.co$/i.test(String(e || "").trim());
+// Fake 555-1212 numbers and "Test User" names are test submissions too.
+export const isTestLead = (l = {}) =>
+  isTestEmail(l.email) ||
+  /5551212$/.test(String(l.phone || "").replace(/\D/g, "")) ||
+  /^test user$/i.test(String(l.name || "").trim());
 
 export async function ensureLeadsTable() {
   try {
@@ -33,12 +38,16 @@ export async function ensureLeadsTable() {
       created_at timestamptz not null default now())`;
   } catch {}
   try {
-    await sql`delete from leads where email ~* ${TEST_EMAIL_PATTERN}`;
+    await sql`delete from leads
+      where email ~* ${TEST_EMAIL_PATTERN}
+         or lower(trim(email)) = 'a@b.co'
+         or regexp_replace(coalesce(phone, ''), '[^0-9]', '', 'g') like '%5551212'
+         or lower(trim(coalesce(name, ''))) = 'test user'`;
   } catch {}
 }
 
 export async function insertLead(l) {
-  if (isTestEmail(l.email)) return;
+  if (isTestLead(l)) return;
   await ensureLeadsTable();
   const type = LEAD_TYPE_KEYS.includes(l.type) ? l.type : "inquiry";
   // Skip exact repeats (same type, email/phone and message within an hour) —
