@@ -191,7 +191,7 @@ export default async function LabelsPage({ searchParams }) {
                   </div>
                 )}
                 <div className="muted" style={{ fontSize: ".82rem", marginTop: 6 }}>
-                  Labels print on Avery 5163 / 8163 sheets (4&Prime; &times; 2&Prime;, 10 per page). A matching box seal for each label prints on the following page(s), on 2&Prime; round stickers (12 per page). In the print window choose <b>Scale: 100%</b> and <b>Margins: Default</b>.
+                  Labels print on Avery 5163 / 8163 sheets (4&Prime; &times; 2&Prime;, 10 per page). In the print window choose <b>Scale: 100%</b> and <b>Margins: Default</b>.
                 </div>
               </div>
               <div style={{ display: "flex", gap: 8 }}>
@@ -239,16 +239,6 @@ export default async function LabelsPage({ searchParams }) {
               </div>
             ))}
           </div>
-        )}
-        {!!labels.length && (
-          <>
-            <div className="seal-head ql-noprint">Box seals &middot; one per kit (prints on the next page)</div>
-            {Array.from({ length: Math.ceil(labels.length / 12) }, (_, p) => (
-              <div className="seal-page" key={p}>
-                {labels.slice(p * 12, p * 12 + 12).map((l) => <BoxSeal key={l.sampleId} sampleId={l.sampleId} />)}
-              </div>
-            ))}
-          </>
         )}
       </div>
     </main>
