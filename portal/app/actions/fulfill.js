@@ -279,3 +279,42 @@ export async function testUps() {
   const msg = r.ok ? `UPS connection works. Ground rate to the lab: $${r.rate || "?"}. Labels will now be bought straight from UPS.` : `UPS check failed: ${r.error}`;
   redirect(`/fulfillment?${r.ok ? "ok" : "error"}=${encodeURIComponent(msg)}`);
 }
+
+// Cancel a label from the order card: ask Shippo for a refund, then clear it
+// everywhere so a new label can be made (by staff, or the customer for returns).
+// leg = "return" | "outbound".
+export async function cancelLabel(formData) {
+  if (!fulfillAuthed()) redirect("/fulfillment");
+  const leg = (formData.get("leg") || "").toString();
+  const orderId = Number(formData.get("order_id")) || 0;
+  const sampleId = (formData.get("sample_id") || "").toString().trim().toUpperCase();
+  const tracking = (formData.get("tracking") || "").toString().trim();
+  const labelUrl = (formData.get("label_url") || "").toString().trim();
+  const { refundLabel } = await import("@/lib/shipping");
+  const r = await refundLabel({ tracking, labelUrl });
+
+  try {
+    if (leg === "outbound" && orderId) {
+      await sql`update orders set tracking_number=null, outbound_label_url=null where id=${orderId}`;
+    }
+    if (leg === "return") {
+      if (orderId) {
+        await sql`alter table orders add column if not exists return_tracking_number text`;
+        await sql`alter table orders add column if not exists return_label_url text`;
+        await sql`update orders set return_tracking_number=null, return_label_url=null where id=${orderId}`;
+      }
+      if (sampleId) {
+        await sql`delete from shipments where sample_id=${sampleId}`.catch(() => {});
+        if (tracking) await sql`update sample_registrations set tracking_number=null where sample_id=${sampleId} and tracking_number=${tracking}`;
+      }
+    }
+  } catch {
+    redirect(`/fulfillment?tab=orders&error=${encodeURIComponent("Could not clear the label in the portal.")}`);
+  }
+  if (tracking) { try { await forgetTracking(tracking); } catch {} }
+  const what = leg === "outbound" ? "Outbound label" : "Return label";
+  const msg = r.ok
+    ? `${what} cancelled${tracking ? ` (${tracking})` : ""} and refund requested in Shippo. You can make a new label now${leg === "return" ? " — or the customer can from their portal" : ""}.`
+    : `${what} removed from the portal so a new one can be made. Refund NOT confirmed: ${r.error}`;
+  redirect(`/fulfillment?tab=orders&${r.ok ? "ok" : "error"}=${encodeURIComponent(msg)}`);
+}

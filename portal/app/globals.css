@@ -534,3 +534,6 @@ p{margin:0}
 .kitlinks { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; }
 .kitlink { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 12px 14px; border: 1px solid #dbe5f2; border-radius: 10px; text-decoration: none; font-weight: 700; color: #10264a; background: #fff; }
 .kitlink:hover { border-color: #1071ef; color: #1071ef; }
+
+/* Label print + cancel row */
+.lbl-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0; }

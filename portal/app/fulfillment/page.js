@@ -5,7 +5,7 @@ import { upsConfigured } from "@/lib/ups";
 import { recentEmailFailures } from "@/lib/email/log";
 import { shippoAccountInfo } from "@/lib/shipping";
 import { abandonedStats, MAILING_ADDRESS, COMEBACK_CODE } from "@/lib/abandoned";
-import { fulfillLogin, fulfillLogout, setOrderStatus, saveOutboundTracking, saveReturnTracking, markReceivedByLab, fulfillAttachResult, buyOutboundLabel, buyReturnLabelForOrder, refreshTracking } from "@/app/actions/fulfill";
+import { fulfillLogin, fulfillLogout, setOrderStatus, saveOutboundTracking, saveReturnTracking, markReceivedByLab, fulfillAttachResult, buyOutboundLabel, buyReturnLabelForOrder, cancelLabel, refreshTracking } from "@/app/actions/fulfill";
 import { getTrackingMany, cleanTracking, carrierFor } from "@/lib/tracking";
 import { buildJourney } from "@/lib/journey";
 import { processDeliveries } from "@/lib/deliveries";
@@ -205,6 +205,13 @@ async function OrdersView({ ok, error }) {
     regsByEmail = new Map();
   }
 
+  // Labels customers bought themselves (portal /shipping page), by sample ID.
+  const custLabels = new Map();
+  try {
+    const sh = await sql`select distinct on (sample_id) sample_id, tracking, label_url from shipments order by sample_id, created_at desc`;
+    for (const r of sh) custLabels.set(r.sample_id, r);
+  } catch {}
+
   // Resolve the customer-facing order number (matches /orders) via KV; fall back to SSO-<id>.
   const numbers = await Promise.all(
     orders.map(async (o) => {
@@ -257,6 +264,9 @@ async function OrdersView({ ok, error }) {
             const regs = regsByEmail.get(normEmail(o.email)) || [];
             const returnReg = regs.find((r) => r.tracking_number) || regs[0] || null;
             const returnTracking = returnReg?.tracking_number || o.return_tracking_number || "";
+            const custLabel = returnReg ? custLabels.get(returnReg.sample_id) || null : null;
+            const returnLabelUrl = o.return_label_url || custLabel?.label_url || "";
+            const returnLabelTracking = o.return_label_url ? (o.return_tracking_number || "") : (custLabel?.tracking || "");
             const shipTo = parseShipAddress(o.ship_address);
             return (
               <div className="ocard" key={o.id}>
@@ -298,7 +308,16 @@ async function OrdersView({ ok, error }) {
                   <div className="ot ot-out">
                     <div className="ot-k">📦 To customer <span className="ot-dir">(outbound)</span></div>
                     {o.outbound_label_url && (
-                      <a className="btn btn-primary btn-sm" href={o.outbound_label_url} target="_blank" rel="noopener">🖨️ Print UPS Label</a>
+                      <div className="lbl-actions">
+                        <a className="btn btn-primary btn-sm" href={o.outbound_label_url} target="_blank" rel="noopener">🖨️ Print UPS Label</a>
+                        <form action={cancelLabel}>
+                          <input type="hidden" name="leg" value="outbound" />
+                          <input type="hidden" name="order_id" value={o.id} />
+                          <input type="hidden" name="tracking" value={o.tracking_number || ""} />
+                          <input type="hidden" name="label_url" value={o.outbound_label_url} />
+                          <ConfirmButton className="btn btn-ghost btn-sm" message={`Cancel this outbound label${o.tracking_number ? ` (${o.tracking_number})` : ""}? It will be refunded in Shippo and removed so you can buy a new one.`}>✕ Cancel Label</ConfirmButton>
+                        </form>
+                      </div>
                     )}
                     {o.tracking_number ? (
                       <TrackLink number={o.tracking_number} />
@@ -328,11 +347,22 @@ async function OrdersView({ ok, error }) {
                   </div>
                   <div className="ot ot-lab">
                     <div className="ot-k">🧪 To lab <span className="ot-dir">(return)</span></div>
-                    {o.return_label_url && (
-                      <a className="btn btn-primary btn-sm" href={o.return_label_url} target="_blank" rel="noopener">🖨️ Print Return Label</a>
+                    {returnLabelUrl && (
+                      <div className="lbl-actions">
+                        <a className="btn btn-primary btn-sm" href={returnLabelUrl} target="_blank" rel="noopener">🖨️ Print Return Label</a>
+                        <form action={cancelLabel}>
+                          <input type="hidden" name="leg" value="return" />
+                          <input type="hidden" name="order_id" value={o.id} />
+                          {returnReg && <input type="hidden" name="sample_id" value={returnReg.sample_id} />}
+                          <input type="hidden" name="tracking" value={returnLabelTracking} />
+                          <input type="hidden" name="label_url" value={returnLabelUrl} />
+                          <ConfirmButton className="btn btn-ghost btn-sm" message={`Cancel this return label${returnLabelTracking ? ` (${returnLabelTracking})` : ""}? It will be refunded in Shippo and removed so a new one can be made.`}>✕ Cancel Label</ConfirmButton>
+                        </form>
+                        {custLabel && !o.return_label_url && <div className="sub" style={{ width: "100%" }}>Made by the customer in their portal.</div>}
+                      </div>
                     )}
                     {returnTracking && <TrackLink number={returnTracking} />}
-                    {!o.return_label_url && (
+                    {!returnLabelUrl && (
                       <details className="prog-attach">
                         <summary>🏷️ Buy return label (customer → lab)</summary>
                         <form action={buyReturnLabelForOrder} className="lblform">
