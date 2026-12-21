@@ -44,6 +44,11 @@ const PRINT_CSS = `
 .ql-rule { height: 1px; background: #c9d4e6; margin: 0.05in auto; width: 90%; }
 .ql-idlabel { font-size: 7pt; color: #5b6b82; font-weight: 700; }
 .ql-id { font-family: ui-monospace, Menlo, Consolas, "Courier New", monospace; font-weight: 800; font-size: 13pt; color: #0b1b3a; margin-top: 0.02in; letter-spacing: -0.2px; white-space: nowrap; }
+.ql-label.ql-blank { border: 1px dashed #c9d4e6; background: repeating-linear-gradient(45deg, #f6f8fb, #f6f8fb 8px, #fff 8px, #fff 16px); align-items: center; justify-content: center; color: #9aa8bb; font-size: 9pt; font-weight: 700; }
+.ql-pick { display: grid; grid-template-columns: repeat(2, 46px); gap: 4px; }
+.ql-pick a { display: flex; align-items: center; justify-content: center; height: 22px; border: 1px solid #c9d4e6; border-radius: 4px; font-size: 11px; font-weight: 700; color: #5b6b82; text-decoration: none; background: #fff; }
+.ql-pick a.used { background: #e9eef5; color: #aab6c6; text-decoration: line-through; }
+.ql-pick a.on { background: #1565d8; border-color: #1565d8; color: #fff; }
 .ql-note { font-size: 6.5pt; color: #5b6b82; margin-top: 0.05in; line-height: 1.2; }
 .ql-dots { display: flex; flex-wrap: wrap; justify-content: center; gap: 1px 5px; margin-top: 0.05in; font-size: 6pt; font-weight: 700; color: #33445e; line-height: 1.25; }
 .ql-dots span { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; }
@@ -63,6 +68,7 @@ const PRINT_CSS = `
   .page .wrap { max-width: none !important; padding: 0 !important; margin: 0 !important; }
   .ql-sheet { margin: 0; row-gap: 0; }
   .ql-label { border-color: transparent; border-radius: 0; }
+  .ql-label.ql-blank { background: none; color: transparent; border-color: transparent; }
   header, .hdr { display: none !important; }
 }
 `;
@@ -98,6 +104,9 @@ function BoxSeal({ sampleId }) {
 export default async function LabelsPage({ searchParams }) {
   await ensureKitTypeSeeds();
   const batch = (searchParams?.batch || "").toString();
+  // Where on the Avery sheet the first label goes (1–10, left-to-right, top-to-bottom),
+  // so a partly used sheet can be reused.
+  const start = Math.min(10, Math.max(1, parseInt((searchParams?.start || "1").toString(), 10) || 1));
   const error = (searchParams?.error || "").toString();
   const ok = (searchParams?.ok || "").toString();
 
@@ -194,6 +203,17 @@ export default async function LabelsPage({ searchParams }) {
                   Labels print on Avery 5163 / 8163 sheets (4&Prime; &times; 2&Prime;, 10 per page). In the print window choose <b>Scale: 100%</b> and <b>Margins: Default</b>.
                 </div>
               </div>
+              <div>
+                <div style={{ fontSize: ".82rem", fontWeight: 700, marginBottom: 4 }}>Start printing at</div>
+                <div className="ql-pick" aria-label="Pick the first empty label spot on the sheet">
+                  {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
+                    <a key={n} href={`/fulfillment/labels?batch=${encodeURIComponent(batch)}&start=${n}`}
+                       className={n === start ? "on" : n < start ? "used" : ""}
+                       title={n < start ? "Skipped (already used)" : n === start ? "First label prints here" : `Start at spot ${n}`}>{n}</a>
+                  ))}
+                </div>
+                <div className="muted" style={{ fontSize: ".75rem", marginTop: 4, maxWidth: 110 }}>Click the first empty spot on your sheet.</div>
+              </div>
               <div style={{ display: "flex", gap: 8 }}>
                 <PrintButton />
                 <a className="btn btn-ghost" href="/fulfillment/labels">+ New batch</a>
@@ -204,6 +224,9 @@ export default async function LabelsPage({ searchParams }) {
 
         {!!labels.length && (
           <div className="ql-sheet">
+            {Array.from({ length: start - 1 }, (_, i) => (
+              <div className="ql-label ql-blank" key={`blank-${i}`}><span className="ql-noprint">Spot {i + 1} · skipped</span></div>
+            ))}
             {labels.map((l) => (
               <div className="ql-label" key={l.sampleId}>
                 <div className="ql-ban">
