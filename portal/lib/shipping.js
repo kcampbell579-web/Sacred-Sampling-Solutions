@@ -161,3 +161,37 @@ export async function shippoAccountInfo() {
   }
   return info;
 }
+
+// Ask Shippo to refund (void) a purchased label, found by tracking number.
+// Returns { ok, status, error }. Never throws. Unused labels are refunded by
+// the carrier; a label already scanned by the carrier can't be refunded.
+export async function refundLabel({ tracking, labelUrl }) {
+  const t = String(tracking || "").trim();
+  if (String(labelUrl || "").startsWith("/label/")) {
+    return { ok: false, error: "This label was bought directly from UPS — void it at ups.com (Shipping History → Void)." };
+  }
+  if (!t) return { ok: false, error: "No tracking number on this label, so it can't be looked up in Shippo." };
+  try {
+    const get = async (path) => {
+      const r = await fetch(BASE + path, { headers: { Authorization: "ShippoToken " + token() }, cache: "no-store" });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d?.detail || `Shippo returned HTTP ${r.status}.`);
+      return d;
+    };
+    let tx = null;
+    for (let page = 1; page <= 5 && !tx; page++) {
+      const d = await get(`/transactions/?results=100&page=${page}`);
+      tx = (d.results || []).find((x) => String(x.tracking_number || "").trim() === t) || null;
+      if (!d.next) break;
+    }
+    if (!tx) return { ok: false, error: `Couldn't find label ${t} in Shippo — refund it there (Shipments → Request Refund).` };
+    const r = await shippo("/refunds/", { transaction: tx.object_id, async: false });
+    const status = String(r.status || "").toUpperCase();
+    if (status === "ERROR") return { ok: false, status, error: "Shippo refused the refund (the label may already be in use)." };
+    return { ok: true, status };
+  } catch (e) {
+    const msg = e?.message || "Could not reach Shippo.";
+    if (/already/i.test(msg)) return { ok: true, status: "ALREADY_REQUESTED" };
+    return { ok: false, error: msg };
+  }
+}
