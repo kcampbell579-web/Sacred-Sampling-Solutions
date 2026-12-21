@@ -171,3 +171,32 @@ export async function emailCustomerReply(thread, body) {
     html,
   });
 }
+
+// "We got your message" confirmation to the customer, sent right after a new
+// website message (contact form or Questions widget). Replies go to support.
+export async function emailCustomerAck({ name, email, subject, body }) {
+  if (!email) return false;
+  const first = String(name || "").trim().split(/\s+/)[0] || "";
+  const phone = process.env.SUPPORT_PHONE || "631-875-2958";
+  const tel = phone.replace(/[^0-9+]/g, "");
+  const html = `<!doctype html><html><body style="margin:0;padding:24px 12px;background:#eef4fb;font-family:Arial,Helvetica,sans-serif;color:#10264a">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#fff;border-radius:14px;overflow:hidden">
+<tr><td bgcolor="#0a1f3d" style="padding:24px 30px;background:#0a1f3d"><img src="https://www.sacredsamplingsolutions.com/assets/logo.png" width="180" alt="Sacred Sampling Solutions" style="display:block;width:180px;height:auto;border:0"></td></tr>
+<tr><td style="padding:28px 30px">
+<h1 style="margin:0 0 14px;font-size:22px;line-height:1.25;color:#10264a">We Got Your Message${first ? `, ${esc(first)}` : ""}</h1>
+<p style="margin:0 0 14px;font-size:15px;line-height:1.6;color:#304663">Thanks for reaching out. A real person on our team will reply to this email address, usually within one business day.</p>
+<p style="margin:0 0 6px;font-size:13px;font-weight:700;color:#5b6b82">Your message</p>
+<div style="margin:0 0 18px;padding:14px 16px;border-left:3px solid #155ec2;background:#f4f8fd;font-size:15px;line-height:1.6;white-space:pre-wrap">${esc(body)}</div>
+<p style="margin:0;font-size:15px;line-height:1.6;color:#304663">Need to add something? Just reply to this email. In a hurry? Call us at <a href="tel:${tel}" style="color:#155ec2;font-weight:700;text-decoration:none;white-space:nowrap">${esc(phone)}</a>.</p>
+</td></tr>
+<tr><td style="padding:18px 30px;background:#0e2a4d;color:#a9bdd3;font-size:11px">&copy; ${new Date().getFullYear()} Sacred Sampling Solutions · support@sacredsamplingsolutions.com</td></tr>
+</table></td></tr></table></body></html>`;
+  return send({
+    to: email,
+    replyTo: process.env.SUPPORT_EMAIL || "support@sacredsamplingsolutions.com",
+    subject: "We Got Your Message — Sacred Sampling Solutions",
+    text: `${first ? `Hi ${first},\n\n` : ""}Thanks for reaching out. A real person on our team will reply to this email address, usually within one business day.\n\nYour message:\n${body}\n\nNeed to add something? Reply to this email. In a hurry? Call ${phone}.\n\nSacred Sampling Solutions`,
+    html,
+  });
+}

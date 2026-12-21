@@ -389,7 +389,7 @@
           if (window.gtag) window.gtag('event', 'generate_lead', { event_label: 'message' });
           if (window.fbq) window.fbq('track', 'Lead', { content_name: 'message' });
           body.innerHTML = '<div class="help-done"><div class="help-done-ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg></div>' +
-            '<b>Thanks, ' + name.split(' ')[0].replace(/[<>&"]/g, '') + '!</b><p>Your message is in. We&rsquo;ll reply to you by email.</p></div>';
+            '<b>Thanks, ' + name.split(' ')[0].replace(/[<>&"]/g, '') + '!</b><p>Your message is in, and we emailed you a confirmation. We&rsquo;ll reply to you by email.</p></div>';
           foot.hidden = true;
         })
         .catch(function (x) {

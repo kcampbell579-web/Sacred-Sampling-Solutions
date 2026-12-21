@@ -1,5 +1,5 @@
 import { sql } from "@/lib/db";
-import { createThread, notifyStaffNewMessage, validEmail, ensureMessageTables } from "@/lib/messages";
+import { createThread, notifyStaffNewMessage, emailCustomerAck, validEmail, ensureMessageTables } from "@/lib/messages";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -43,6 +43,7 @@ export async function POST(req) {
       source: String(b.page || "website").slice(0, 300), body,
     });
     await notifyStaffNewMessage(id, { name, email, subject: b.subject || "Website question", body });
+    await emailCustomerAck({ name, email, subject: b.subject, body }).catch(() => {});
     return json({ ok: true });
   } catch {
     return json({ ok: false, error: "Something went wrong. Please email support@sacredsamplingsolutions.com." }, 500);
