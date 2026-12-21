@@ -41,6 +41,19 @@ export async function insertLead(l) {
   if (isTestEmail(l.email)) return;
   await ensureLeadsTable();
   const type = LEAD_TYPE_KEYS.includes(l.type) ? l.type : "inquiry";
+  // Skip exact repeats (same type, email/phone and message within an hour) —
+  // e.g. someone pressing Send several times.
+  if (l.email || l.phone) {
+    const dup = await sql`
+      select 1 from leads
+      where type=${type}
+        and coalesce(lower(email),'')=lower(${l.email || ""})
+        and coalesce(phone,'')=${l.phone || ""}
+        and coalesce(message,'')=${l.message || ""}
+        and created_at > now() - interval '1 hour'
+      limit 1`;
+    if (dup.length) return;
+  }
   await sql`
     insert into leads (type, name, email, phone, message, ref, source, meta)
     values (${type}, ${l.name || null}, ${l.email || null}, ${l.phone || null},
