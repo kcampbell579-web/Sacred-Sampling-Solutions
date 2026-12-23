@@ -541,3 +541,12 @@ p{margin:0}
 /* "Made a mistake?" note on the chain-of-custody form */
 .coc-help { margin: 4px 0 14px; padding: 12px 14px; border: 1px solid #f3c77a; background: #fff8eb; border-radius: 10px; font-size: .9rem; line-height: 1.5; color: #5a3d06; }
 .coc-help a { color: #1565d8; font-weight: 700; overflow-wrap: anywhere; }
+
+/* Practice walkthrough */
+.demo-banner { margin: 0 0 14px; padding: 12px 16px; border-radius: 12px; background: #fff8eb; border: 1px solid #f3c77a; color: #5a3d06; font-size: .95rem; }
+.demo-steps { list-style: none; padding: 0; margin: 0 0 16px; display: flex; flex-wrap: wrap; gap: 6px; }
+.demo-steps button { display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 999px; border: 1px solid #dbe5f2; background: #fff; color: #5b6b82; font-weight: 700; font-size: .88rem; cursor: pointer; }
+.demo-steps .n { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 50%; background: #e9eef5; font-size: .75rem; }
+.demo-steps li.on button { border-color: #1071ef; color: #1071ef; }
+.demo-steps li.on .n { background: #1071ef; color: #fff; }
+.demo-steps li.done .n { background: #1f9d55; color: #fff; }

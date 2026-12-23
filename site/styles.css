@@ -1235,3 +1235,6 @@ a[href^="mailto:"]{overflow-wrap:anywhere}
 .bottle-key li::before{content:none !important;display:none !important}
 .bottle-key i{display:inline-block;width:14px;height:14px;border-radius:50%;flex:none;box-shadow:0 0 0 1px rgba(0,0,0,.15)}
 .bottle-key p{margin:8px 0 0;font-size:.85rem;opacity:.75}
+
+/* "Try the process" note under kit page buttons */
+.try-note{margin:10px 0 0;font-size:.9rem;opacity:.85;max-width:560px}
