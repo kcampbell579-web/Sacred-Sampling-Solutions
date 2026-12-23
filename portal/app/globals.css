@@ -537,3 +537,7 @@ p{margin:0}
 
 /* Label print + cancel row */
 .lbl-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0; }
+
+/* "Made a mistake?" note on the chain-of-custody form */
+.coc-help { margin: 4px 0 14px; padding: 12px 14px; border: 1px solid #f3c77a; background: #fff8eb; border-radius: 10px; font-size: .9rem; line-height: 1.5; color: #5a3d06; }
+.coc-help a { color: #1565d8; font-weight: 700; overflow-wrap: anywhere; }
