@@ -15,6 +15,7 @@ export async function generateCOC(formData) {
   const observations = (formData.get("observations") || "").toString().trim();
   const signature = (formData.get("signature") || "").toString().trim();
   const certify = !!formData.get("certify");
+  const shipAck = !!formData.get("ship_ack");
 
   const back = (msg) => `/collect?id=${encodeURIComponent(sampleId)}&error=${encodeURIComponent(msg)}`;
 
@@ -22,6 +23,7 @@ export async function generateCOC(formData) {
   if (!rows.length) redirect("/dashboard");
   if (!collectedDate || signature.length < 2) redirect(back("Add the collection date and sign with your full name."));
   if (!certify) redirect(back("Please certify the information to generate your chain of custody."));
+  if (!shipAck) redirect(back("Please confirm you collected the sample today and will ship it within 24 hours."));
   // The form locks the date to the customer's today; allow ±1 day for time zones.
   const cd = new Date(`${collectedDate}T12:00:00Z`);
   if (isNaN(cd) || Math.abs(Date.now() - cd.getTime()) > 36 * 3600 * 1000) {

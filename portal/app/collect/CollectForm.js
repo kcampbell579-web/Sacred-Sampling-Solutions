@@ -5,6 +5,8 @@ import { generateCOC } from "@/app/actions/coc";
 
 export default function CollectForm({ sampleId, defaultLocation, defaultMatrix, error }) {
   const [certified, setCertified] = useState(false);
+  const [shipAck, setShipAck] = useState(false);
+  const isWater = !defaultMatrix || defaultMatrix === "DW" || defaultMatrix === "GW";
   // Collection date is always today (the customer's own local date), filled in
   // automatically and locked so a wrong date can't be typed. Time defaults to now.
   const [today, setToday] = useState("");
@@ -67,11 +69,18 @@ export default function CollectForm({ sampleId, defaultLocation, defaultMatrix, 
         </div>
 
         <label className="ck">
+          <input type="checkbox" name="ship_ack" checked={shipAck} onChange={(e) => setShipAck(e.target.checked)} />
+          <span>
+            <b>I collected this sample today</b> and will ship it <b>within 24 hours</b>
+            {isWater ? <> packed with the <b>frozen ice pack</b> so it stays cold.</> : "."}
+          </span>
+        </label>
+        <label className="ck">
           <input type="checkbox" name="certify" checked={certified} onChange={(e) => setCertified(e.target.checked)} />
           <span>I certify this information is accurate and the sample was collected and handled under documented chain-of-custody conditions.</span>
         </label>
 
-        <button className="btn btn-primary btn-block" type="submit" disabled={!certified} style={{ marginTop: 8 }}>
+        <button className="btn btn-primary btn-block" type="submit" disabled={!certified || !shipAck} style={{ marginTop: 8 }}>
           Generate chain of custody →
         </button>
       </form>
