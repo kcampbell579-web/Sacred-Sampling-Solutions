@@ -232,17 +232,12 @@ export async function fulfillAttachResult(formData) {
       redirect(`/fulfillment?tab=orders&error=${encodeURIComponent("That PDF is larger than 4.5 MB. Compress it, or paste a hosted report URL instead.")}`);
     }
     const b64 = Buffer.from(await file.arrayBuffer()).toString("base64");
-    await sql`create table if not exists result_files (
-      sample_id    text primary key references sample_registrations(sample_id) on delete cascade,
-      pdf_b64      text not null,
-      filename     text,
-      content_type text,
-      created_at   timestamptz not null default now())`;
-    await sql`insert into result_files (sample_id, pdf_b64, filename, content_type)
-              values (${sampleId}, ${b64}, ${name}, ${type})
-              on conflict (sample_id) do update
-                set pdf_b64=excluded.pdf_b64, filename=excluded.filename,
-                    content_type=excluded.content_type, created_at=now()`;
+    let saveErr = "";
+    try {
+      const { saveResultFile } = await import("@/lib/results");
+      await saveResultFile({ sampleId, b64, filename: name, contentType: type });
+    } catch (e) { saveErr = e?.message || "could not save the PDF"; }
+    if (saveErr) redirect(`/fulfillment?tab=orders&error=${encodeURIComponent("Could not save the report PDF: " + saveErr)}`);
     reportLink = `/results-pdf/${encodeURIComponent(sampleId)}`;
   }
 
@@ -250,11 +245,12 @@ export async function fulfillAttachResult(formData) {
     redirect(`/fulfillment?tab=orders&error=${encodeURIComponent("Attach a PDF, paste a report URL, or add a summary before releasing.")}`);
   }
 
-  const prev = await sql`select status from sample_registrations where sample_id=${sampleId}`;
-  const firstRelease = (prev[0]?.status || "") !== "Results Ready";
-  await sql`update sample_registrations set lab_report_pdf=${reportLink}, status='Results Ready' where sample_id=${sampleId}`;
-  await sql`delete from results where sample_id=${sampleId}`;
-  await sql`insert into results (sample_id, report_pdf, summary) values (${sampleId}, ${reportLink}, ${summary || null})`;
+  let firstRelease = false, relErr = "";
+  try {
+    const { releaseResults } = await import("@/lib/results");
+    ({ firstRelease } = await releaseResults({ sampleId, reportLink, summary }));
+  } catch (e) { relErr = e?.message || "unknown error"; }
+  if (relErr) redirect(`/fulfillment?tab=orders&error=${encodeURIComponent("Could not release results: " + relErr)}`);
 
   // Email the customer the first time results are released (not on a replacement).
   let note = "";

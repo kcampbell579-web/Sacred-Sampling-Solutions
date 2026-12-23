@@ -33,13 +33,8 @@ export async function labAttachReport(formData) {
   const reportUrl = (formData.get("report_url") || "").toString().trim();
   const summary = (formData.get("summary") || "").toString().trim();
 
-  const prev = await sql`select status from sample_registrations where sample_id=${sampleId}`;
-  const firstRelease = (prev[0]?.status || "") !== "Results Ready";
-  await sql`update sample_registrations set lab_report_pdf=${reportUrl || null}, status='Results Ready' where sample_id=${sampleId}`;
-
-  // Upsert a results row so the customer's results page has something to show.
-  await sql`delete from results where sample_id=${sampleId}`;
-  await sql`insert into results (sample_id, report_pdf, summary) values (${sampleId}, ${reportUrl || null}, ${summary || null})`;
+  const { releaseResults } = await import("@/lib/results");
+  const { firstRelease } = await releaseResults({ sampleId, reportLink: reportUrl, summary });
 
   if (firstRelease) {
     const { sendResultsReadyEmail } = await import("@/lib/email/resultsReady");
