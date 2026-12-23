@@ -1,10 +1,21 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { generateCOC } from "@/app/actions/coc";
 
 export default function CollectForm({ sampleId, defaultLocation, defaultMatrix, error }) {
   const [certified, setCertified] = useState(false);
+  // Collection date is always today (the customer's own local date), filled in
+  // automatically and locked so a wrong date can't be typed. Time defaults to now.
+  const [today, setToday] = useState("");
+  const [now, setNow] = useState("");
+  useEffect(() => {
+    const d = new Date();
+    const p = (n) => String(n).padStart(2, "0");
+    setToday(`${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`);
+    setNow(`${p(d.getHours())}:${p(d.getMinutes())}`);
+  }, []);
+  const todayLabel = today ? new Date(`${today}T12:00:00`).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric", year: "numeric" }) : "";
 
   return (
     <div className="card">
@@ -21,14 +32,17 @@ export default function CollectForm({ sampleId, defaultLocation, defaultMatrix, 
         <input type="hidden" name="sample_id" value={sampleId} />
         <div className="row2">
           <div className="field">
-            <label>Date collected</label>
-            <input name="collected_date" type="date" required />
+            <label>Date collected <span className="hint">(today · filled in for you)</span></label>
+            <input name="collected_date" type="date" required readOnly value={today} aria-readonly="true" style={{ background: "#f3f6fa", cursor: "not-allowed" }} title={todayLabel} />
           </div>
           <div className="field">
             <label>Time collected</label>
-            <input name="collected_time" type="time" />
+            <input name="collected_time" type="time" value={now} onChange={(e) => setNow(e.target.value)} required />
           </div>
         </div>
+        <p className="muted" style={{ fontSize: ".85rem", margin: "-6px 0 14px" }}>
+          The date is set to today{todayLabel ? ` (${todayLabel})` : ""}. Fill this out right after you collect your sample. If you collected on a different day, contact support before shipping.
+        </p>
         <div className="field">
           <label>Sample location / faucet</label>
           <input name="location" defaultValue={defaultLocation || ""} placeholder="e.g. kitchen cold tap" />
