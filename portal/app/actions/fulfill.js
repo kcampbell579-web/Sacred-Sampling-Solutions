@@ -250,11 +250,22 @@ export async function fulfillAttachResult(formData) {
     redirect(`/fulfillment?tab=orders&error=${encodeURIComponent("Attach a PDF, paste a report URL, or add a summary before releasing.")}`);
   }
 
+  const prev = await sql`select status from sample_registrations where sample_id=${sampleId}`;
+  const firstRelease = (prev[0]?.status || "") !== "Results Ready";
   await sql`update sample_registrations set lab_report_pdf=${reportLink}, status='Results Ready' where sample_id=${sampleId}`;
   await sql`delete from results where sample_id=${sampleId}`;
   await sql`insert into results (sample_id, report_pdf, summary) values (${sampleId}, ${reportLink}, ${summary || null})`;
 
-  redirect(`/fulfillment?tab=orders&ok=${encodeURIComponent("Results released to the customer — " + sampleId)}`);
+  // Email the customer the first time results are released (not on a replacement).
+  let note = "";
+  if (firstRelease) {
+    const { sendResultsReadyEmail } = await import("@/lib/email/resultsReady");
+    const r = await sendResultsReadyEmail(sampleId);
+    note = r?.ok ? " · \"Your Results Are Ready\" email sent" : ` · results email NOT sent: ${r?.error || "unknown error"}`;
+  } else {
+    note = " · report replaced (no new email sent)";
+  }
+  redirect(`/fulfillment?tab=orders&ok=${encodeURIComponent("Results released to the customer — " + sampleId + note)}`);
 }
 
 // Send a test email to the owner inbox and report Resend's exact answer, so
