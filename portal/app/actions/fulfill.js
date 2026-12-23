@@ -197,7 +197,8 @@ export async function markReceivedByLab(formData) {
   const sampleId = (formData.get("sample_id") || "").toString().trim().toUpperCase();
   if (!sampleId) redirect("/fulfillment");
   try {
-    await sql`update sample_registrations set status='Received by Lab' where sample_id=${sampleId}`;
+    await (await import("@/lib/results")).ensureWorkflowColumns();
+    await sql`update sample_registrations set status='Received by Lab', lab_received_at=coalesce(lab_received_at, now()) where sample_id=${sampleId}`;
   } catch {
     redirect(`/fulfillment?tab=orders&error=${encodeURIComponent("Could not update status.")}`);
   }
@@ -324,4 +325,29 @@ export async function cancelLabel(formData) {
     ? `${what} cancelled${tracking ? ` (${tracking})` : ""} and refund requested in Shippo. You can make a new label now${leg === "return" ? " — or the customer can from their portal" : ""}.`
     : `${what} removed from the portal so a new one can be made. Refund NOT confirmed: ${r.error}`;
   redirect(`/fulfillment?tab=orders&${r.ok ? "ok" : "error"}=${encodeURIComponent(msg)}`);
+}
+
+// Lab results are in (report still to be prepared/released) → "Report Required".
+export async function markLabResultsReceived(formData) {
+  if (!fulfillAuthed()) redirect("/fulfillment");
+  const sampleId = (formData.get("sample_id") || "").toString().trim().toUpperCase();
+  if (!sampleId) redirect("/fulfillment?tab=orders");
+  const { ensureWorkflowColumns } = await import("@/lib/results");
+  await ensureWorkflowColumns();
+  await sql`update sample_registrations set lab_received_at=coalesce(lab_received_at, now()), lab_results_at=coalesce(lab_results_at, now()),
+    status=case when status in ('Results Ready') then status else 'In Analysis' end where sample_id=${sampleId}`;
+  redirect(`/fulfillment?tab=orders&ok=${encodeURIComponent("Lab results received for " + sampleId + " — prepare and release the report.")}`);
+}
+
+// Officially close (Completed) or reopen an order.
+export async function setOrderClosed(formData) {
+  if (!fulfillAuthed()) redirect("/fulfillment");
+  const id = Number(formData.get("id"));
+  const close = formData.get("close") === "1";
+  if (!id) redirect("/fulfillment?tab=orders");
+  const { ensureWorkflowColumns } = await import("@/lib/results");
+  await ensureWorkflowColumns();
+  if (close) await sql`update orders set closed_at=now(), status=case when status='new' then status else 'fulfilled' end where id=${id}`;
+  else await sql`update orders set closed_at=null where id=${id}`;
+  redirect(`/fulfillment?tab=orders&ok=${encodeURIComponent(close ? "Order completed and closed." : "Order reopened.")}`);
 }

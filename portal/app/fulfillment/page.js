@@ -5,7 +5,7 @@ import { upsConfigured } from "@/lib/ups";
 import { recentEmailFailures } from "@/lib/email/log";
 import { shippoAccountInfo } from "@/lib/shipping";
 import { abandonedStats, MAILING_ADDRESS, COMEBACK_CODE } from "@/lib/abandoned";
-import { fulfillLogin, fulfillLogout, setOrderStatus, saveOutboundTracking, saveReturnTracking, markReceivedByLab, fulfillAttachResult, buyOutboundLabel, buyReturnLabelForOrder, cancelLabel, refreshTracking } from "@/app/actions/fulfill";
+import { fulfillLogin, fulfillLogout, setOrderStatus, saveOutboundTracking, saveReturnTracking, markReceivedByLab, fulfillAttachResult, buyOutboundLabel, buyReturnLabelForOrder, cancelLabel, refreshTracking, markLabResultsReceived, setOrderClosed } from "@/app/actions/fulfill";
 import { getTrackingMany, cleanTracking, carrierFor } from "@/lib/tracking";
 import { buildJourney } from "@/lib/journey";
 import { processDeliveries } from "@/lib/deliveries";
@@ -15,6 +15,10 @@ import { parseShipAddress } from "@/lib/address";
 import { orderNumber } from "@/lib/stripe";
 import { kvGet } from "@/lib/kv";
 import { statusIndex } from "@/lib/status";
+import { WORKFLOW, WF, workflowFor } from "@/lib/workflow";
+import { labClock } from "@/lib/turnaround";
+import { ensureWorkflowColumns } from "@/lib/results";
+import { kitByCode } from "@/lib/catalog";
 import { listLeads, leadCountsByType, LEAD_TYPES, leadTypeLabel } from "@/lib/leads";
 import { stripeKeyKind } from "@/lib/stripe";
 import { listThreads, threadCounts, getThread, markStaffRead, THREAD_STATUSES } from "@/lib/messages";
@@ -42,6 +46,16 @@ const PILL = { new: "p-warn", shipped: "p-blue", fulfilled: "p-good" };
 function money(cents, cur) {
   if (cents == null) return "—";
   return new Intl.NumberFormat("en-US", { style: "currency", currency: (cur || "usd").toUpperCase() }).format(cents / 100);
+}
+function fmtLong(v) {
+  if (!v) return "—";
+  const d = new Date(v);
+  return isNaN(d) ? "—" : d.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "America/New_York" });
+}
+function fmtShort(v) {
+  if (!v) return "";
+  const d = new Date(v);
+  return isNaN(d) ? "" : d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/New_York" });
 }
 function fmtDate(v) {
   if (!v) return "—";
@@ -139,7 +153,7 @@ export default async function Fulfillment({ searchParams }) {
             </form>
           </div>
         ) : tab === "orders" ? (
-          <OrdersView ok={ok} error={error} />
+          <OrdersView ok={ok} error={error} st={(searchParams?.st || "").toString()} />
         ) : tab === "samples" ? (
           <SamplesView filter={type} q={q} ok={ok} error={error} />
         ) : tab === "messages" ? (
@@ -160,7 +174,7 @@ export default async function Fulfillment({ searchParams }) {
   );
 }
 
-async function OrdersView({ ok, error }) {
+async function OrdersView({ ok, error, st }) {
   // Self-heal the optional tracking + label columns (idempotent).
   try {
     await sql`alter table orders add column if not exists tracking_number text`;
@@ -168,6 +182,7 @@ async function OrdersView({ ok, error }) {
     await sql`alter table orders add column if not exists return_tracking_number text`;
     await sql`alter table orders add column if not exists return_label_url text`;
   } catch {}
+  try { await ensureWorkflowColumns(); } catch {}
   // Newly delivered kits: mark them and send the "your kit arrived" email (once).
   await processDeliveries();
 
@@ -176,14 +191,14 @@ async function OrdersView({ ok, error }) {
     orders = await sql`
         select id, stripe_session_id, email, customer_name, amount_total, currency,
                kit_name, quantity, ship_name, ship_address, phone, status, created_at, shipped_at,
-               tracking_number, outbound_label_url, return_tracking_number, return_label_url
+               tracking_number, outbound_label_url, return_tracking_number, return_label_url, closed_at
         from orders
         order by case status when 'new' then 0 when 'shipped' then 1 else 2 end, created_at desc`;
   } catch {
     orders = await sql`
         select id, stripe_session_id, email, customer_name, amount_total, currency,
                kit_name, quantity, ship_name, ship_address, phone, status, created_at, shipped_at,
-               null as tracking_number, null as outbound_label_url, null as return_tracking_number, null as return_label_url
+               null as tracking_number, null as outbound_label_url, null as return_tracking_number, null as return_label_url, null as closed_at
         from orders
         order by case status when 'new' then 0 when 'shipped' then 1 else 2 end, created_at desc`;
   }
@@ -192,7 +207,9 @@ async function OrdersView({ ok, error }) {
   let regsByEmail = new Map();
   try {
     const regs = await sql`
-      select r.sample_id, r.email, r.status, r.kit_panel, r.coc_url, r.tracking_number,
+      select r.sample_id, r.email, r.status, r.kit_panel, r.kit_code, r.coc_url, r.tracking_number, r.lab_report_pdf,
+             r.lab_received_at, r.lab_results_at, r.results_released_at, r.results_emailed_at, r.results_email_opened_at,
+             r.results_viewed_at, r.results_last_viewed_at, r.results_view_count, r.results_downloaded_at,
              exists(select 1 from training_acknowledgments t where t.sample_id = r.sample_id) as trained
       from sample_registrations r`;
     for (const r of regs) {
@@ -242,25 +259,60 @@ async function OrdersView({ ok, error }) {
       back: bn ? live.get(cleanTracking(bn)) || null : null,
     });
   });
+  // Workflow status (color), lab clock and priority for each order.
+  const now = new Date();
+  const wfs = [];
+  for (const o of orders) {
+    const reg = returnRegFor(o);
+    const bn = backNo(o);
+    const backRow = bn ? live.get(cleanTracking(bn)) || null : null;
+    const wf = workflowFor({ order: o, reg, backLive: backRow?.status });
+    // Backfill a missing lab-receipt date (UPS delivery date, else today) so the clock can run.
+    if (reg && !reg.lab_received_at && (wf.key === "lab" || wf.key === "report")) {
+      const when = backRow?.status === "DELIVERED" && backRow.status_date ? new Date(backRow.status_date) : now;
+      reg.lab_received_at = when;
+      try { await sql`update sample_registrations set lab_received_at=${when.toISOString()} where sample_id=${reg.sample_id} and lab_received_at is null`; } catch {}
+    }
+    const kitMeta = reg ? kitByCode(reg.kit_code) : null;
+    const clock = reg ? labClock({ receivedAt: reg.lab_received_at, resultsAt: reg.lab_results_at, code: reg.kit_code, matrix: kitMeta?.matrix, now }) : null;
+    wfs.push({ wf, clock, reg });
+  }
+  const wfCounts = Object.fromEntries(WORKFLOW.map((w) => [w.key, 0]));
+  wfs.forEach(({ wf }) => { wfCounts[wf.key]++; });
+  const overdueCount = wfs.filter(({ wf, clock }) => wf.key === "lab" && clock?.level === "late").length;
+  // Priority: action needed first (fulfill, report, overdue lab), completed last.
+  const orderIdx = orders.map((o, i) => i).filter((i) => !st || wfs[i].wf.key === st);
+  orderIdx.sort((a, b) => {
+    const ra = wfs[a].wf.rank - (wfs[a].clock?.level === "late" && wfs[a].wf.key === "lab" ? 1.5 : 0);
+    const rb = wfs[b].wf.rank - (wfs[b].clock?.level === "late" && wfs[b].wf.key === "lab" ? 1.5 : 0);
+    return ra - rb || new Date(orders[b].created_at) - new Date(orders[a].created_at);
+  });
   const deliveredCount = journeys.filter((j) => j.delivered).length;
 
   return (
     <>
       {ok && <div className="alert alert-ok">{ok}</div>}
       {error && <div className="alert alert-error">{error}</div>}
-      <div className="ord-summary">
-        <div className="os-card"><div className="os-n">{counts.new}</div><div className="os-l">New — to ship</div></div>
-        <div className="os-card"><div className="os-n">{counts.shipped}</div><div className="os-l">Shipped</div></div>
-        <div className="os-card"><div className="os-n">{deliveredCount}</div><div className="os-l">Delivered</div></div>
-        <div className="os-card"><div className="os-n">{counts.fulfilled}</div><div className="os-l">Fulfilled</div></div>
-        <div className="os-card"><div className="os-n">{orders.length}</div><div className="os-l">Total orders</div></div>
+      <div className="wf-summary">
+        {WORKFLOW.map((w) => (
+          <a key={w.key} className={`wf-count wf-${w.key}${st === w.key ? " on" : ""}`} href={st === w.key ? "/fulfillment?tab=orders" : `/fulfillment?tab=orders&st=${w.key}`}
+             style={{ "--wf-head": w.head, "--wf-body": w.body, "--wf-accent": w.accent }}>
+            <div className="os-n">{wfCounts[w.key]}</div>
+            <div className="os-l">{w.label}</div>
+            {w.key === "lab" && overdueCount > 0 && <div className="wf-alert">{overdueCount} overdue</div>}
+          </a>
+        ))}
       </div>
+      {st && <div className="wf-filter">Showing <b>{WF[st]?.label}</b> · <a href="/fulfillment?tab=orders">Show all orders ({orders.length})</a></div>}
 
       {orders.length === 0 ? (
         <div className="card"><p className="muted">No orders yet. Paid Stripe checkouts will appear here automatically.</p></div>
       ) : (
         <div className="ord-list">
-          {orders.map((o, i) => {
+          {orderIdx.map((i) => {
+            const o = orders[i];
+            const { wf, clock } = wfs[i];
+            const ro = wf.key === "complete";
             const regs = regsByEmail.get(normEmail(o.email)) || [];
             const returnReg = regs.find((r) => r.tracking_number) || regs[0] || null;
             const returnTracking = returnReg?.tracking_number || o.return_tracking_number || "";
@@ -269,18 +321,44 @@ async function OrdersView({ ok, error }) {
             const returnLabelTracking = o.return_label_url ? (o.return_tracking_number || "") : (custLabel?.tracking || "");
             const shipTo = parseShipAddress(o.ship_address);
             return (
-              <div className="ocard" key={o.id}>
+              <details className={`ocard wf-card wf-${wf.key}`} key={o.id} open={!ro}
+                       style={{ "--wf-head": wf.head, "--wf-body": wf.body, "--wf-accent": wf.accent }}>
                 {/* Header */}
-                <div className="ocard-head">
+                <summary className="ocard-head">
                   <div className="ocard-id">
                     <span className="mono ocard-no">{numbers[i]}</span>
-                    <span className={`pill ${PILL[o.status] || "p-blue"}`}>{o.status}</span>
+                    <span className="wf-badge">{ro ? "✓ " : ""}{wf.label}</span>
+                    {wf.key === "lab" && clock && !clock.done && (
+                      <span className={`tat-chip tat-${clock.level}`}>Day {clock.days} of {clock.total}</span>
+                    )}
+                    {ro && <span className="sub">{o.customer_name || o.email || ""}</span>}
                   </div>
                   <div className="ocard-meta">
                     <span>{fmtDate(o.created_at)}</span>
                     <span className="ocard-amt">{money(o.amount_total, o.currency)}</span>
+                    {ro && <span className="wf-expand">Details ▾</span>}
                   </div>
-                </div>
+                </summary>
+
+                {clock && (wf.key === "lab" || clock.done) && (
+                  <div className={`tat tat-${clock.level}`}>
+                    <div className="tat-title">
+                      {clock.done
+                        ? `Lab turnaround · ${clock.days} ${clock.business ? "business " : ""}day${clock.days === 1 ? "" : "s"} (expected ${clock.total})`
+                        : `At Laboratory · Day ${clock.days} of ${clock.total}${clock.business ? " business days" : " days"}`}
+                      {!clock.done && clock.level === "late" && <span className="tat-flag"> · {clock.overdue} day{clock.overdue === 1 ? "" : "s"} overdue — follow up with the lab</span>}
+                      {!clock.done && clock.level === "soon" && <span className="tat-flag"> · due {clock.remaining <= 0 ? "today" : `in ${clock.remaining} day${clock.remaining === 1 ? "" : "s"}`}</span>}
+                    </div>
+                    <div className="tat-grid">
+                      <span><b>Lab received:</b> {fmtLong(clock.receivedAt)}</span>
+                      {clock.done
+                        ? <span><b>Results received:</b> {fmtLong(clock.endedAt)}</span>
+                        : <span><b>Awaiting results:</b> {clock.days} day{clock.days === 1 ? "" : "s"}</span>}
+                      <span><b>Expected results:</b> {fmtLong(clock.expectedAt)}</span>
+                      {!clock.done && clock.level !== "late" && <span><b>Remaining:</b> {Math.max(0, clock.remaining)} day{clock.remaining === 1 ? "" : "s"}</span>}
+                    </div>
+                  </div>
+                )}
 
                 <JourneyBar journey={journeys[i]} />
 
@@ -303,8 +381,22 @@ async function OrdersView({ ok, error }) {
                   </div>
                 </div>
 
+                {ro && (
+                  <div className="ocard-track">
+                    <div className="ot ot-out">
+                      <div className="ot-k">📦 To customer <span className="ot-dir">(outbound)</span></div>
+                      {o.tracking_number ? <TrackLink number={o.tracking_number} /> : <div className="sub">No tracking recorded</div>}
+                      {o.outbound_label_url && <a className="linkbtn" href={o.outbound_label_url} target="_blank" rel="noopener">View label</a>}
+                    </div>
+                    <div className="ot ot-lab">
+                      <div className="ot-k">🧪 To lab <span className="ot-dir">(return)</span></div>
+                      {returnTracking ? <TrackLink number={returnTracking} /> : <div className="sub">No return tracking recorded</div>}
+                      {returnLabelUrl && <a className="linkbtn" href={returnLabelUrl} target="_blank" rel="noopener">View label</a>}
+                    </div>
+                  </div>
+                )}
                 {/* Tracking: two legs */}
-                <div className="ocard-track">
+                {!ro && <div className="ocard-track">
                   <div className="ot ot-out">
                     <div className="ot-k">📦 To customer <span className="ot-dir">(outbound)</span></div>
                     {o.outbound_label_url && (
@@ -405,6 +497,8 @@ async function OrdersView({ ok, error }) {
                   </div>
                 </div>
 
+                }
+
                 {/* Customer progress */}
                 <div className="ocard-prog">
                   <div className="ot-k">Customer progress</div>
@@ -426,6 +520,31 @@ async function OrdersView({ ok, error }) {
                               </span>
                               <span className="prog-status">{r.status}</span>
                             </div>
+                            {released && (
+                              <div className="ms-row">
+                                {[
+                                  ["Released", r.results_released_at],
+                                  ["Email sent", r.results_emailed_at],
+                                  ["Email opened", r.results_email_opened_at],
+                                  ["Viewed in portal", r.results_viewed_at],
+                                  ["PDF downloaded", r.results_downloaded_at],
+                                ].map(([lbl, at]) => (
+                                  <span key={lbl} className={`ms ${at ? "on" : ""}`} title={at ? new Date(at).toLocaleString("en-US", { timeZone: "America/New_York" }) : "Not yet"}>
+                                    <i>{at ? "✓" : "○"}</i>{lbl}{at ? ` · ${fmtShort(at)}` : ""}
+                                  </span>
+                                ))}
+                                {r.results_view_count > 1 && <span className="sub">Viewed {r.results_view_count}×{r.results_last_viewed_at ? `, last ${fmtShort(r.results_last_viewed_at)}` : ""}</span>}
+                              </div>
+                            )}
+                            {!ro && !released && statusIndex(r.status) >= 4 && !r.lab_results_at && (
+                              <form action={markLabResultsReceived} className="inlineform" style={{ margin: "4px 0" }}>
+                                <input type="hidden" name="sample_id" value={r.sample_id} />
+                                <button className="btn btn-ghost btn-sm" type="submit">✓ Lab results received</button>
+                              </form>
+                            )}
+                            {ro ? (
+                              r.lab_report_pdf ? <a className="btn btn-ghost btn-sm" href={r.lab_report_pdf} target="_blank" rel="noopener">📄 View Results</a> : null
+                            ) : (
                             <details className="prog-attach">
                               <summary>📄 {released ? "Replace results" : "Attach results & release"}</summary>
                               <form action={fulfillAttachResult} className="attach-form">
@@ -436,6 +555,8 @@ async function OrdersView({ ok, error }) {
                               </form>
                               <div className="sub">Uploads the PDF and marks this sample <b>Results Ready</b> — the customer sees it on their results page. PDFs up to 4.5 MB; for bigger files paste a hosted URL in the Lab Portal.</div>
                             </details>
+                            )}
+                            {!ro && released && r.lab_report_pdf && <a className="linkbtn" href={r.lab_report_pdf} target="_blank" rel="noopener">📄 View Results</a>}
                           </div>
                         );
                       })}
@@ -453,7 +574,21 @@ async function OrdersView({ ok, error }) {
                     </form>
                   ) : <span />}
                   <div className="btnrow">
-                    {o.status === "new" && (
+                    {wf.key === "report" && regs.length > 0 && regs.every((r) => statusIndex(r.status) >= 6) && (
+                      <form action={setOrderClosed} className="inlineform">
+                        <input type="hidden" name="id" value={o.id} />
+                        <input type="hidden" name="close" value="1" />
+                        <button className="btn btn-primary btn-sm wf-complete-btn" type="submit">✓ Mark Completed</button>
+                      </form>
+                    )}
+                    {ro && (
+                      <form action={setOrderClosed} className="inlineform">
+                        <input type="hidden" name="id" value={o.id} />
+                        <input type="hidden" name="close" value="0" />
+                        <button className="btn btn-ghost btn-sm" type="submit">Reopen Order</button>
+                      </form>
+                    )}
+                    {!ro && o.status === "new" && (
                       <form action={setOrderStatus} className="ship-form">
                         <input type="hidden" name="id" value={o.id} />
                         <input type="hidden" name="status" value="shipped" />
@@ -461,7 +596,7 @@ async function OrdersView({ ok, error }) {
                         <button className="btn btn-primary btn-sm" type="submit">Mark shipped</button>
                       </form>
                     )}
-                    {o.status === "shipped" && (
+                    {!ro && o.status === "shipped" && (
                       <>
                         <form action={setOrderStatus} className="inlineform">
                           <input type="hidden" name="id" value={o.id} />
@@ -475,7 +610,7 @@ async function OrdersView({ ok, error }) {
                         </form>
                       </>
                     )}
-                    {o.status === "fulfilled" && (
+                    {!ro && o.status === "fulfilled" && (
                       <form action={setOrderStatus} className="inlineform">
                         <input type="hidden" name="id" value={o.id} />
                         <input type="hidden" name="status" value="shipped" />
@@ -484,7 +619,7 @@ async function OrdersView({ ok, error }) {
                     )}
                   </div>
                 </div>
-              </div>
+              </details>
             );
           })}
         </div>
