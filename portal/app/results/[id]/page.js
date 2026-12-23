@@ -5,6 +5,7 @@ import { statusIndex } from "@/lib/status";
 import Header from "@/components/Header";
 import SampleSteps from "@/components/SampleSteps";
 import PrintButton from "./PrintButton";
+import { ensureWorkflowColumns } from "@/lib/results";
 
 export const dynamic = "force-dynamic";
 
@@ -26,6 +27,12 @@ export default async function ResultsPage({ params }) {
   if (!regRows.length) redirect("/dashboard");
   const reg = regRows[0];
   const ready = statusIndex(reg.status) >= 6;
+  if (ready) {
+    try {
+      await ensureWorkflowColumns();
+      await sql`update sample_registrations set results_viewed_at=coalesce(results_viewed_at, now()), results_last_viewed_at=now(), results_view_count=coalesce(results_view_count,0)+1 where sample_id=${id}`;
+    } catch {}
+  }
 
   const resRows = ready
     ? await sql`select report_pdf, analytes, summary, released_at from results where sample_id=${id} order by released_at desc limit 1`

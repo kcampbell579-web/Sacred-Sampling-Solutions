@@ -550,3 +550,37 @@ p{margin:0}
 .demo-steps li.on button { border-color: #1071ef; color: #1071ef; }
 .demo-steps li.on .n { background: #1071ef; color: #fff; }
 .demo-steps li.done .n { background: #1f9d55; color: #fff; }
+
+/* ── Order workflow colors (Fulfillment → Orders) ─────────────────────── */
+.wf-summary { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin: 0 0 14px; }
+@media (max-width: 820px) { .wf-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.wf-count { display: block; text-decoration: none; background: var(--wf-body); border: 1px solid color-mix(in srgb, var(--wf-accent) 30%, transparent); border-top: 4px solid var(--wf-accent); border-radius: 14px; padding: 12px 14px; color: #0b1b3a; }
+.wf-count .os-n { color: var(--wf-accent); font-size: 1.7rem; font-weight: 800; line-height: 1.1; }
+.wf-count .os-l { font-weight: 700; font-size: .85rem; color: #33445e; }
+.wf-count.on { box-shadow: 0 0 0 2px var(--wf-accent); }
+.wf-alert { margin-top: 4px; display: inline-block; font-size: .72rem; font-weight: 800; color: #fff; background: #B82F36; border-radius: 999px; padding: 1px 8px; }
+.wf-filter { margin: -4px 0 12px; font-size: .9rem; color: #33445e; }
+.ocard.wf-card { background: var(--wf-body); border: 1px solid color-mix(in srgb, var(--wf-accent) 35%, transparent); border-left: 5px solid var(--wf-accent); }
+.ocard.wf-card > summary { list-style: none; cursor: pointer; background: var(--wf-head); }
+.ocard.wf-card > summary::-webkit-details-marker { display: none; }
+.ocard.wf-card .ocard-actions { background: var(--wf-head); }
+.wf-badge { display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 999px; font-size: .74rem; font-weight: 800; letter-spacing: .02em; text-transform: uppercase; color: #fff; background: var(--wf-accent); }
+.wf-expand { font-size: .8rem; font-weight: 700; color: var(--wf-accent); }
+.ocard.wf-card[open] .wf-expand { display: none; }
+.wf-complete .journey .done, .wf-complete .ms.on { color: #278354; }
+.wf-complete-btn { background: #278354 !important; border-color: #278354 !important; }
+/* Lab turnaround indicator: yellow ok, orange approaching, red overdue, grey done */
+.tat { margin: 10px 16px 0; padding: 10px 14px; border-radius: 10px; border: 1px solid; font-size: .88rem; }
+.tat-title { font-weight: 800; text-transform: uppercase; letter-spacing: .03em; font-size: .82rem; margin-bottom: 4px; }
+.tat-grid { display: flex; flex-wrap: wrap; gap: 4px 18px; }
+.tat-ok   { background: #FFF6D6; border-color: #E8C65A; color: #6b4a00; }
+.tat-soon { background: #FFE8D2; border-color: #F0A35E; color: #8a4300; }
+.tat-late { background: #FBDCDC; border-color: #D9585F; color: #8f1d24; }
+.tat-done { background: #F3F5F8; border-color: #D3DBE6; color: #33445e; }
+.tat-flag { text-transform: none; letter-spacing: 0; }
+.tat-chip { display: inline-flex; padding: 2px 8px; border-radius: 999px; font-size: .72rem; font-weight: 800; border: 1px solid; }
+/* Results delivery milestones */
+.ms-row { display: flex; flex-wrap: wrap; gap: 4px 10px; margin: 6px 0; font-size: .8rem; }
+.ms { color: #8a97a8; white-space: nowrap; }
+.ms i { font-style: normal; margin-right: 3px; }
+.ms.on { color: #278354; font-weight: 700; }

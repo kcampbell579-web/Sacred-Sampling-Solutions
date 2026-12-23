@@ -11,7 +11,8 @@ export async function GET(_req, { params }) {
   const id = decodeURIComponent(params?.id || "").toUpperCase();
   if (!id) return new Response("Not found", { status: 404 });
 
-  let allowed = fulfillAuthed() || labAuthed();
+  const staff = fulfillAuthed() || labAuthed();
+  let allowed = staff;
   if (!allowed) {
     const user = await getUser();
     if (!user) return new Response("Please sign in to view this report.", { status: 401 });
@@ -24,6 +25,9 @@ export async function GET(_req, { params }) {
   if (!rows.length) return new Response("Not found", { status: 404 });
 
   const { pdf_b64, filename, content_type } = rows[0];
+  if (!staff) {
+    try { await sql`update sample_registrations set results_downloaded_at=coalesce(results_downloaded_at, now()) where sample_id=${id}`; } catch {}
+  }
   const buf = Buffer.from(pdf_b64, "base64");
   const safeName = (filename || `${id}.pdf`).replace(/[^\w.\-]/g, "_");
   return new Response(buf, {

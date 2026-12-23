@@ -21,7 +21,7 @@ export async function ensureResultsSchema() {
     if exists (select 1 from information_schema.columns where table_name='results' and column_name='kit_id') then
       execute 'alter table results alter column kit_id drop not null';
     end if; end $$`;
-  await sql`alter table sample_registrations add column if not exists lab_report_pdf text`;
+  await ensureWorkflowColumns();
   await sql`create table if not exists result_files (
     sample_id    text primary key,
     pdf_b64      text not null,
@@ -30,12 +30,33 @@ export async function ensureResultsSchema() {
     created_at   timestamptz not null default now())`;
 }
 
+// Timestamps that drive the order workflow colors, lab clock and the
+// "released → emailed → opened → viewed → downloaded" milestones.
+let wfReady = false;
+export async function ensureWorkflowColumns() {
+  if (wfReady) return;
+  await sql`alter table sample_registrations add column if not exists lab_report_pdf text`;
+  await sql`alter table sample_registrations add column if not exists lab_received_at timestamptz`;
+  await sql`alter table sample_registrations add column if not exists lab_results_at timestamptz`;
+  await sql`alter table sample_registrations add column if not exists results_released_at timestamptz`;
+  await sql`alter table sample_registrations add column if not exists results_emailed_at timestamptz`;
+  await sql`alter table sample_registrations add column if not exists results_email_opened_at timestamptz`;
+  await sql`alter table sample_registrations add column if not exists results_viewed_at timestamptz`;
+  await sql`alter table sample_registrations add column if not exists results_last_viewed_at timestamptz`;
+  await sql`alter table sample_registrations add column if not exists results_view_count int not null default 0`;
+  await sql`alter table sample_registrations add column if not exists results_downloaded_at timestamptz`;
+  await sql`alter table orders add column if not exists closed_at timestamptz`;
+  wfReady = true;
+}
+
 // Returns { firstRelease }.
 export async function releaseResults({ sampleId, reportLink, summary }) {
   await ensureResultsSchema();
   const prev = await sql`select status from sample_registrations where sample_id=${sampleId}`;
   const firstRelease = (prev[0]?.status || "") !== "Results Ready";
-  await sql`update sample_registrations set lab_report_pdf=${reportLink || null}, status='Results Ready' where sample_id=${sampleId}`;
+  await sql`update sample_registrations set lab_report_pdf=${reportLink || null}, status='Results Ready',
+    lab_received_at=coalesce(lab_received_at, now()), lab_results_at=coalesce(lab_results_at, now()),
+    results_released_at=coalesce(results_released_at, now()) where sample_id=${sampleId}`;
   await sql`delete from results where sample_id=${sampleId}`;
   await sql`insert into results (sample_id, report_pdf, summary) values (${sampleId}, ${reportLink || null}, ${summary || null})`;
   return { firstRelease };

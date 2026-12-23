@@ -23,7 +23,8 @@ export async function labSetStatus(formData) {
   const status = (formData.get("status") || "").toString();
   if (!STATUS_LABELS.includes(status)) redirect(`/lab?id=${encodeURIComponent(sampleId)}`);
 
-  await sql`update sample_registrations set status=${status} where sample_id=${sampleId}`;
+  await (await import("@/lib/results")).ensureWorkflowColumns();
+  await sql`update sample_registrations set status=${status}, lab_received_at=case when ${status} in ('Received by Lab','In Analysis','Results Ready') then coalesce(lab_received_at, now()) else lab_received_at end where sample_id=${sampleId}`;
   redirect(`/lab?id=${encodeURIComponent(sampleId)}&ok=${encodeURIComponent("Status updated to " + status)}`);
 }
 
