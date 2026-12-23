@@ -43,7 +43,7 @@ export default function CollectForm({ sampleId, defaultLocation, defaultMatrix, 
           </div>
         </div>
         <p className="muted" style={{ fontSize: ".85rem", margin: "-6px 0 14px" }}>
-          The date is set to today{todayLabel ? ` (${todayLabel})` : ""}. Fill this out right after you collect your sample. If you collected on a different day, contact support before shipping — we can send a replacement kit or materials.
+          The date is set to today{todayLabel ? ` (${todayLabel})` : ""}. Fill this out right after you collect your sample. If you collected on a different day, send us a message before shipping — we can send a replacement kit or materials.
         </p>
         <div className="field">
           <label>Sample location / faucet</label>
@@ -69,8 +69,8 @@ export default function CollectForm({ sampleId, defaultLocation, defaultMatrix, 
         </div>
 
         <div className="coc-help" role="note">
-          <b>Made a mistake?</b> Wrong bottle, a spill, a missed step, or you can&rsquo;t ship within 24 hours? Don&rsquo;t ship it. Email{" "}
-          <a href={`mailto:support@sacredsamplingsolutions.com?subject=${encodeURIComponent(`Help with my sample ${sampleId || ""}`.trim())}`}>support@sacredsamplingsolutions.com</a>{" "}
+          <b>Made a mistake?</b> Wrong bottle, a spill, a missed step, or you can&rsquo;t ship within 24 hours? Don&rsquo;t ship it.{" "}
+          <a href={`/messages?new=1&sample=${encodeURIComponent(sampleId || "")}`}>Send us a message</a>{" "}
           or call <a href="tel:6318752958" style={{ whiteSpace: "nowrap" }}>631-875-2958</a>. We&rsquo;ll help, and we can send a replacement kit or materials.
         </div>
         <label className="ck">

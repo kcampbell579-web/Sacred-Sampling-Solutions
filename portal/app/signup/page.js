@@ -11,8 +11,10 @@ export default function SignupPage({ searchParams }) {
       <Header user={null} />
       <main className="authwrap">
         <div className="authcard">
-          <h1>Create your account</h1>
-          <p className="sub">A quick, secure sign-in to protect your results.</p>
+          <h1>{next.startsWith("/try") ? "Try the Sampling Process" : "Create your account"}</h1>
+          <p className="sub">{next.startsWith("/try")
+            ? "Create a free account to walk through every step for any kit — register, collect, ship and see results. No purchase needed."
+            : "A quick, secure sign-in to protect your results."}</p>
           {error && <div className="alert alert-error">{error}</div>}
           <form action={signup}>
             <input type="hidden" name="next" value={next} />

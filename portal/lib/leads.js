@@ -8,6 +8,7 @@ export const LEAD_TYPES = [
   ["inquiry", "Inquiries"],
   ["callback", "Call-backs"],
   ["notify", "Notify-me"],
+  ["demo", "Tried the demo"],
   ["other", "Other"],
 ];
 export const LEAD_TYPE_KEYS = LEAD_TYPES.map(([k]) => k);
