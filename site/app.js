@@ -277,9 +277,15 @@
     panel.setAttribute('aria-label', 'Help');
     panel.hidden = true;
     panel.innerHTML =
-      '<div class="help-head"><div><b>How Can We Help?</b><span>Tap a question, send us a message, or request a call.</span></div>' +
+      '<div class="help-head"><div><b>How Can We Help?</b><span class="help-sub">Tap a question, send us a message, or request a call.</span></div>' +
       '<button type="button" class="help-x" aria-label="Close help">&times;</button></div>' +
       '<div class="help-body">' +
+        '<div class="help-chat" hidden>' +
+          '<div class="help-chatlog" aria-live="polite"><div class="hc-msg hc-bot">Hi! Ask me anything about our test kits, sampling or results timing. I&rsquo;ll answer right away, or connect you with our team.</div></div>' +
+          '<form class="help-chatform" autocomplete="off"><input name="q" type="text" maxlength="1000" placeholder="Type your question…" aria-label="Your question"><button type="submit" class="btn btn-primary">Send</button></form>' +
+          '<button type="button" class="help-human">Talk to a person instead &rarr;</button>' +
+          '<div class="help-faqlead">Or tap a common question:</div>' +
+        '</div>' +
         '<div class="help-faq">' +
         FAQ.map(function (q) {
           return '<div class="help-q"><button type="button" class="help-qbtn">' + q[0] +
@@ -319,11 +325,69 @@
     var form = panel.querySelector('.help-callform');
     var mform = panel.querySelector('.help-msgform');
     var foot = panel.querySelector('.help-foot');
+    var chat = panel.querySelector('.help-chat');
+    var chatlog = panel.querySelector('.help-chatlog');
+    var chatform = panel.querySelector('.help-chatform');
+    var CHAT_API = 'https://app.sacredsamplingsolutions.com/api/chat';
+    var chatMsgs = [], chatChecked = false, chatBusy = false, chatId = '';
+    try { chatId = sessionStorage.getItem('sss_chat') || ''; } catch (x) {}
+    if (!chatId) { chatId = 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10); try { sessionStorage.setItem('sss_chat', chatId); } catch (x) {} }
+    function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+    function linkify(t) {
+      return esc(t).replace(/(https?:\/\/[^\s<)]+[^\s<).,!?])/g, '<a href="$1" target="_blank" rel="noopener">$1</a>')
+        .replace(/\b(support@sacredsamplingsolutions\.com)\b/g, '<a href="mailto:$1">$1</a>').replace(/\n/g, '<br>');
+    }
+    function addMsg(role, html) {
+      var d = document.createElement('div');
+      d.className = 'hc-msg ' + (role === 'user' ? 'hc-user' : 'hc-bot');
+      d.innerHTML = html; chatlog.appendChild(d); chatlog.scrollTop = chatlog.scrollHeight; return d;
+    }
+    function checkChat() {
+      if (chatChecked) return; chatChecked = true;
+      fetch(CHAT_API).then(function (r) { return r.json(); }).then(function (j) {
+        if (j && j.enabled) { chat.hidden = false; panel.querySelector('.help-sub').textContent = 'Ask our assistant, tap a question, or reach a person.'; }
+      }).catch(function () {});
+    }
+    function toHuman() {
+      showView(mform);
+      if (chatMsgs.length) {
+        var lines = chatMsgs.slice(-8).map(function (m) { return (m.role === 'user' ? 'Me: ' : 'Assistant: ') + m.content; }).join('\n');
+        mform.message.value = 'My question: \n\n--- Chat so far ---\n' + lines;
+        mform.dataset.chat = chatId;
+      }
+    }
+    panel.querySelector('.help-human').addEventListener('click', toHuman);
+    chatlog.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('.hc-handoff')) toHuman(); });
+    chatform.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var q = chatform.q.value.trim();
+      if (!q || chatBusy) return;
+      chatBusy = true; chatform.q.value = '';
+      foot.hidden = true;  // more room for the conversation; 'Talk to a person' stays available
+      chatMsgs.push({ role: 'user', content: q });
+      addMsg('user', esc(q));
+      var typing = addMsg('bot', '<span class="hc-typing"><i></i><i></i><i></i></span>');
+      fetch(CHAT_API, { method: 'POST', headers: { 'Content-Type': 'text/plain' },
+        body: JSON.stringify({ sessionId: chatId, messages: chatMsgs, page: location.pathname }) })
+        .then(function (r) { return r.json().catch(function () { return {}; }); })
+        .then(function (j) {
+          if (!j || !j.ok) throw new Error((j && j.error) || 'offline');
+          chatMsgs.push({ role: 'assistant', content: j.reply });
+          typing.innerHTML = linkify(j.reply) + (j.handoff ? '<button type="button" class="hc-handoff">Talk to a person &rarr;</button>' : '');
+          chatlog.scrollTop = chatlog.scrollHeight;
+        })
+        .catch(function (x) {
+          chatMsgs.pop();
+          typing.innerHTML = esc(x && x.message && x.message !== 'offline' && x.message !== 'Failed to fetch' ? x.message : 'Sorry, I can’t answer right now.') + '<button type="button" class="hc-handoff">Send our team a message &rarr;</button>';
+        })
+        .then(function () { chatBusy = false; });
+    });
 
     var hideTimer = null;
     function open() {
       if (hideTimer) { clearTimeout(hideTimer); hideTimer = null; }  // cancel any pending hide (fixes rapid close→reopen)
       panel.hidden = false;
+      checkChat();
       requestAnimationFrame(function () { panel.classList.add('open'); });
       fab.classList.add('is-open');
       fab.setAttribute('aria-expanded', 'true');
@@ -360,6 +424,7 @@
     // Show one view at a time: the FAQ list (null), the call form, or the message form.
     function showView(which) {
       faq.hidden = !!which; foot.hidden = !!which;
+      if (chatChecked && chat) chat.style.display = which ? 'none' : '';
       form.hidden = which !== form; mform.hidden = which !== mform;
       if (which) { var f = which.querySelector('input'); if (f) f.focus(); }
     }
@@ -381,7 +446,7 @@
       btn.disabled = true; btn.textContent = 'Sending…';
       fetch('https://app.sacredsamplingsolutions.com/api/message', {
         method: 'POST', headers: { 'Content-Type': 'text/plain' },
-        body: JSON.stringify({ name: name, email: email, message: msg, website: mform.website.value, page: location.pathname })
+        body: JSON.stringify({ name: name, email: email, message: msg, website: mform.website.value, page: location.pathname, chatSessionId: mform.dataset.chat || undefined })
       }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok && j.ok, j: j }; }); })
         .then(function (res) {
           if (!res.ok) throw new Error((res.j && res.j.error) || 'failed');

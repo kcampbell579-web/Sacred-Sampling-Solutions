@@ -584,3 +584,7 @@ p{margin:0}
 .ms { color: #8a97a8; white-space: nowrap; }
 .ms i { font-style: normal; margin-right: 3px; }
 .ms.on { color: #278354; font-weight: 700; }
+
+/* Website chat log */
+.chat-log > summary { cursor: pointer; list-style: none; }
+.chat-log > summary::-webkit-details-marker { display: none; }

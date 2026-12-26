@@ -1238,3 +1238,21 @@ a[href^="mailto:"]{overflow-wrap:anywhere}
 
 /* "Try the process" note under kit page buttons */
 .try-note{margin:10px 0 0;font-size:.9rem;opacity:.85;max-width:560px}
+
+/* Website chat assistant inside the help panel */
+.help-chat{margin:0 0 10px}
+.help-chatlog{max-height:260px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:2px 2px 8px}
+.hc-msg{max-width:88%;padding:9px 12px;border-radius:14px;font-size:.92rem;line-height:1.45;word-wrap:break-word;overflow-wrap:anywhere}
+.hc-bot{align-self:flex-start;background:var(--ground-2,#eef3fa);color:var(--ink,#10264a);border-bottom-left-radius:4px}
+.hc-user{align-self:flex-end;background:var(--brand,#1565d8);color:#fff;border-bottom-right-radius:4px}
+.hc-bot a{color:inherit;text-decoration:underline}
+.hc-handoff{display:block;margin-top:8px;background:none;border:1px solid currentColor;border-radius:999px;padding:5px 12px;font:inherit;font-weight:700;font-size:.85rem;color:var(--brand,#1565d8);cursor:pointer}
+.help-chatform{display:flex;gap:6px;margin-top:4px}
+.help-chatform input{flex:1;min-width:0;padding:.65em .9em;border-radius:10px;border:1px solid var(--line-strong,#c9d4e6);background:var(--ground,#fff);color:var(--ink,#10264a);font:inherit}
+.help-chatform .btn{padding:.6em 1em}
+.help-human{background:none;border:0;padding:6px 0 0;font:inherit;font-size:.85rem;font-weight:700;color:var(--brand,#1565d8);cursor:pointer}
+.help-faqlead{margin:10px 0 2px;font-size:.8rem;font-weight:700;opacity:.7}
+.hc-typing{display:inline-flex;gap:4px}
+.hc-typing i{width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.4;animation:hcdot 1s infinite}
+.hc-typing i:nth-child(2){animation-delay:.15s}.hc-typing i:nth-child(3){animation-delay:.3s}
+@keyframes hcdot{0%,100%{opacity:.25}50%{opacity:.9}}

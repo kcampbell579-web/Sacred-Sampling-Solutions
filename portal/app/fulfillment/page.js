@@ -19,6 +19,7 @@ import { WORKFLOW, WF, workflowFor } from "@/lib/workflow";
 import { labClock } from "@/lib/turnaround";
 import { ensureWorkflowColumns } from "@/lib/results";
 import { kitByCode } from "@/lib/catalog";
+import { recentChats } from "@/lib/chatLog";
 import { listLeads, leadCountsByType, LEAD_TYPES, leadTypeLabel } from "@/lib/leads";
 import { stripeKeyKind } from "@/lib/stripe";
 import { listThreads, threadCounts, getThread, markStaffRead, THREAD_STATUSES } from "@/lib/messages";
@@ -959,18 +960,53 @@ async function MessagesView({ status, thread, ok, error }) {
     );
   }
 
-  const rows = await listThreads(status || undefined);
   const total = counts.open + counts.answered + counts.closed;
-  const filters = [["", `All (${total})`], ...THREAD_STATUSES.map(([k, label]) => [k, `${label} (${counts[k] || 0})`])];
+  const filters = [["", `All (${total})`], ...THREAD_STATUSES.map(([k, label]) => [k, `${label} (${counts[k] || 0})`]), ["chats", "💬 Website chats"]];
+  const tabs = (
+    <nav className="ltabs">
+      {filters.map(([k, label]) => (
+        <a key={k || "all"} className={`ltab${(status || "") === k ? " on" : ""}`} href={`/fulfillment?tab=messages${k ? `&type=${k}` : ""}`}>{label}</a>
+      ))}
+    </nav>
+  );
+  if (status === "chats") {
+    const chats = await recentChats(40);
+    return (
+      <>
+        {tabs}
+        <div className="card" style={{ marginBottom: 12 }}>
+          <p className="muted" style={{ margin: 0, fontSize: ".9rem" }}>
+            Conversations visitors had with the website assistant. You get an email when a new chat starts. When the assistant can&rsquo;t help, the visitor is offered &ldquo;Talk to a person&rdquo;, and their message (with the chat attached) lands in <b>Open</b> above.
+          </p>
+        </div>
+        {!chats.length ? (
+          <div className="card"><p className="muted">No website chats yet.</p></div>
+        ) : chats.map((c) => (
+          <details key={c.id} className="card chat-log">
+            <summary>
+              <b>{(c.transcript?.find?.((m) => m.role === "user")?.content || "Chat").slice(0, 90)}</b>
+              <span className="muted"> · {whenMsg(c.updated_at)} · {Math.ceil((c.transcript?.length || 0) / 2)} question{(c.transcript?.length || 0) > 2 ? "s" : ""}{c.page ? ` · ${c.page}` : ""}</span>
+              {c.handed_off && <span className="pill p-warn" style={{ marginLeft: 6 }}>Asked for a person</span>}
+            </summary>
+            <div className="msg-list" style={{ marginTop: 10 }}>
+              {(c.transcript || []).map((m, i) => (
+                <div key={i} className={`msg ${m.role === "assistant" ? "msg-me" : "msg-staff"}`}>
+                  <div className="msg-who">{m.role === "assistant" ? "Assistant" : "Visitor"}</div>
+                  <div className="msg-body">{m.content}</div>
+                </div>
+              ))}
+            </div>
+          </details>
+        ))}
+      </>
+    );
+  }
+  const rows = await listThreads(status || undefined);
   return (
     <>
       {ok && <div className="alert alert-ok">{ok}</div>}
       {error && <div className="alert alert-error">{error}</div>}
-      <nav className="ltabs">
-        {filters.map(([k, label]) => (
-          <a key={k || "all"} className={`ltab${(status || "") === k ? " on" : ""}`} href={`/fulfillment?tab=messages${k ? `&type=${k}` : ""}`}>{label}</a>
-        ))}
-      </nav>
+      {tabs}
       {!rows.length ? (
         <div className="card"><p className="muted">No messages yet. Questions sent from the website&rsquo;s &ldquo;Questions?&rdquo; button and from the customer portal appear here.</p></div>
       ) : (
