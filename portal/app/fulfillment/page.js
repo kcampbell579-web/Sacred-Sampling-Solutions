@@ -1,9 +1,7 @@
 import { sql } from "@/lib/db";
 import { fulfillConfigured, fulfillAuthed } from "@/lib/fulfillauth";
-import { sendTestEmail, testUps } from "@/app/actions/fulfill";
-import { upsConfigured } from "@/lib/ups";
+import { sendTestEmail } from "@/app/actions/fulfill";
 import { recentEmailFailures } from "@/lib/email/log";
-import { shippoAccountInfo } from "@/lib/shipping";
 import { abandonedStats, MAILING_ADDRESS, COMEBACK_CODE } from "@/lib/abandoned";
 import { fulfillLogin, fulfillLogout, setOrderStatus, saveOutboundTracking, saveReturnTracking, markReceivedByLab, fulfillAttachResult, buyOutboundLabel, buyReturnLabelForOrder, cancelLabel, refreshTracking, markLabResultsReceived, setOrderClosed } from "@/app/actions/fulfill";
 import { getTrackingMany, cleanTracking, carrierFor } from "@/lib/tracking";
@@ -649,7 +647,6 @@ async function DashboardView({ ok, error }) {
   const mc = await threadCounts();
   const emailFails = await recentEmailFailures(7);
   const resendSet = !!process.env.RESEND_API_KEY;
-  const ship = await shippoAccountInfo();
 
   const card = (n, label, href) => (
     <a className="os-card" href={href} style={{ textDecoration: "none" }}>
@@ -680,34 +677,6 @@ async function DashboardView({ ok, error }) {
           <ul className="eh-list">
             {emailFails.slice(0, 5).map((f) => (
               <li key={f.id}><b>{f.kind || "email"}</b> to <span className="mono">{f.to_email || "—"}</span> · {fmtDate(f.created_at)} · {f.status ? `HTTP ${f.status}: ` : ""}{f.error}</li>
-            ))}
-          </ul>
-        )}
-      </div>
-      <div className={`card email-health${!ship.set || ship.error || ship.kind !== "live" ? " bad" : ""}`}>
-        <div className="eh-row">
-          <div>
-            <div className="sh">Shipping</div>
-            <p className="muted" style={{ fontSize: ".86rem", margin: "4px 0 0" }}>
-              {upsConfigured()
-                ? <><b>Direct UPS connected</b> (account ending <span className="mono">…{(process.env.UPS_ACCOUNT_NUMBER || "").trim().slice(-3)}</span>). Labels are bought straight from UPS; Shippo is not used.</>
-                : "Direct UPS is not set up yet (add UPS_CLIENT_ID, UPS_CLIENT_SECRET and UPS_ACCOUNT_NUMBER in Vercel). Labels go through Shippo until then."}
-            </p>
-          </div>
-          {upsConfigured() && <form action={testUps}><button className="btn btn-ghost btn-sm" type="submit">Test UPS Connection</button></form>}
-        </div>
-        <div className="sh" style={{ marginTop: 12 }}>Shippo</div>
-        <p className="muted" style={{ fontSize: ".86rem", margin: "4px 0 0" }}>
-          {!ship.set
-            ? "SHIPPO_API_TOKEN is not set in Vercel (portal project), so labels can't be bought."
-            : <>Using a <b>{ship.kind === "live" ? "LIVE" : ship.kind === "test" ? "TEST (no real labels)" : "unrecognized"}</b> Shippo token ending in <span className="mono">…{ship.last4}</span>. To find the account: log in to Shippo → Settings → API and look for the token ending in those 4 characters.</>}
-        </p>
-        {ship.error && <p className="muted" style={{ fontSize: ".86rem", margin: "6px 0 0" }}>Shippo said: {ship.error}</p>}
-        {ship.carriers?.length > 0 && (
-          <ul className="eh-list">
-            {ship.carriers.filter((c) => c.code.toLowerCase() === "ups" || /^UPS$/i.test(c.carrier)).map((c, i) => (
-              <li key={i}><b>{c.carrier}</b>{c.accountId ? <> · account <span className="mono">{c.accountId}</span></> : null}{c.shippoAccount ? " · Shippo's discounted account" : " · your own carrier account"} · {c.active ? "active" : "inactive"}
-              </li>
             ))}
           </ul>
         )}
