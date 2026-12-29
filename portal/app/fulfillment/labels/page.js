@@ -18,14 +18,16 @@ export const metadata = { title: "Kit QR labels — Sacred Sampling", robots: { 
 const APP_BASE = process.env.PORTAL_BASE_URL || "https://app.sacredsamplingsolutions.com";
 const regUrl = (sid) => `${APP_BASE}/sampleregistration?id=${encodeURIComponent(sid)}`;
 
-const QR_OPTS = { margin: 0, width: 320, errorCorrectionLevel: "M" };
+const QR_OPTS = { type: "svg", margin: 0, errorCorrectionLevel: "M", color: { dark: "#000000", light: "#ffffff" } };
+// Vector QR codes print razor-sharp at any size (PNG ones blur when scaled).
+const qrSvg = async (text) => "data:image/svg+xml;charset=utf-8," + encodeURIComponent(await QRCode.toString(text, QR_OPTS));
 
 const PRINT_CSS = `
 /* 4in x 2in labels laid out for Avery 5163 / 8163 / 18163 sheets (2 x 5 per US Letter page:
    0.5in top/bottom margin, 0.15625in sides, 0.1875in gap between columns, no gap between rows). */
 .ql-sheet { display: grid; grid-template-columns: repeat(2, 4in); column-gap: 0.1875in; row-gap: 0.18in; margin-top: 18px; justify-content: start; }
 .ql-label {
-  width: 4in; height: 2in; box-sizing: border-box; border: 1px solid #c9d4e6; border-radius: 0.1in;
+  width: 4in; height: 2in; box-sizing: border-box; border: 0.025in solid #000000; border-radius: 0.1in;
   overflow: hidden; background: #fff; color: #000000; font-family: Arial, Helvetica, sans-serif;
   display: flex; flex-direction: column; break-inside: avoid; page-break-inside: avoid;
   -webkit-print-color-adjust: exact; print-color-adjust: exact;
@@ -68,7 +70,7 @@ const PRINT_CSS = `
   .page { padding: 0 !important; }
   .page .wrap { max-width: none !important; padding: 0 !important; margin: 0 !important; }
   .ql-sheet { margin: 0; row-gap: 0; }
-  .ql-label { border-color: transparent; border-radius: 0; }
+  .ql-label { border-color: #000000; }
   .ql-label.ql-blank { background: none; color: transparent; border-color: transparent; }
   header, .hdr { display: none !important; }
 }
@@ -134,8 +136,8 @@ export default async function LabelsPage({ searchParams }) {
         sampleId: r.sample_id,
         kit: KIT_TYPES[r.kit_code]?.title || r.kit_code,
         bottles: bottlesForPanels(KIT_TYPES[r.kit_code]?.panels || []),
-        qrReg: await QRCode.toDataURL(regUrl(r.sample_id), QR_OPTS),
-        qrCoc: await QRCode.toDataURL(cocPublicUrl(r.sample_id), QR_OPTS),
+        qrReg: await qrSvg(regUrl(r.sample_id)),
+        qrCoc: await qrSvg(cocPublicUrl(r.sample_id)),
       }))
     );
   }
