@@ -21,29 +21,30 @@ const regUrl = (sid) => `${APP_BASE}/sampleregistration?id=${encodeURIComponent(
 const QR_OPTS = { margin: 0, width: 320, errorCorrectionLevel: "M" };
 
 const PRINT_CSS = `
-/* 4in x 2in labels laid out for Avery 5163 / 8163 sheets (2 x 5 per US Letter page). */
+/* 4in x 2in labels laid out for Avery 5163 / 8163 / 18163 sheets (2 x 5 per US Letter page:
+   0.5in top/bottom margin, 0.15625in sides, 0.1875in gap between columns, no gap between rows). */
 .ql-sheet { display: grid; grid-template-columns: repeat(2, 4in); column-gap: 0.1875in; row-gap: 0.18in; margin-top: 18px; justify-content: start; }
 .ql-label {
   width: 4in; height: 2in; box-sizing: border-box; border: 1px solid #c9d4e6; border-radius: 0.1in;
-  overflow: hidden; background: #fff; color: #0b1b3a; font-family: Arial, Helvetica, sans-serif;
+  overflow: hidden; background: #fff; color: #000000; font-family: Arial, Helvetica, sans-serif;
   display: flex; flex-direction: column; break-inside: avoid; page-break-inside: avoid;
   -webkit-print-color-adjust: exact; print-color-adjust: exact;
 }
-.ql-ban { background: #0a1424; height: 0.42in; flex: none; display: flex; align-items: center; justify-content: center; }
+.ql-ban { background: #000000; height: 0.42in; flex: none; display: flex; align-items: center; justify-content: center; }
 .ql-ban img { height: 0.32in; width: auto; display: block; }
 .ql-body { flex: 1; display: grid; grid-template-columns: 1.08in 1fr 1.08in; align-items: center; gap: 0.06in; padding: 0.07in 0.1in 0.08in; }
 .ql-col { text-align: center; }
 .ql-tab { display: block; font-size: 7pt; font-weight: 700; color: #1565d8; line-height: 1.1; }
-.ql-tab.lab { color: #0b1b3a; }
+.ql-tab.lab { color: #000000; }
 .ql-col img { width: 0.9in; height: 0.9in; display: block; margin: 0.03in auto 0.02in; }
 .ql-sub { font-size: 7.5pt; font-weight: 700; line-height: 1.1; }
 .ql-sub.reg { color: #1565d8; }
-.ql-sub.coc { color: #0b1b3a; }
+.ql-sub.coc { color: #000000; }
 .ql-mid { text-align: center; min-width: 0; }
 .ql-kitname { color: #1565d8; font-weight: 700; font-size: 9pt; line-height: 1.15; }
 .ql-rule { height: 1px; background: #c9d4e6; margin: 0.05in auto; width: 90%; }
 .ql-idlabel { font-size: 7pt; color: #5b6b82; font-weight: 700; }
-.ql-id { font-family: ui-monospace, Menlo, Consolas, "Courier New", monospace; font-weight: 800; font-size: 13pt; color: #0b1b3a; margin-top: 0.02in; letter-spacing: -0.2px; white-space: nowrap; }
+.ql-id { font-family: ui-monospace, Menlo, Consolas, "Courier New", monospace; font-weight: 800; font-size: 13pt; color: #000000; margin-top: 0.02in; letter-spacing: -0.2px; white-space: nowrap; }
 .ql-label.ql-blank { border: 1px dashed #c9d4e6; background: repeating-linear-gradient(45deg, #f6f8fb, #f6f8fb 8px, #fff 8px, #fff 16px); align-items: center; justify-content: center; color: #9aa8bb; font-size: 9pt; font-weight: 700; }
 .ql-pick { display: grid; grid-template-columns: repeat(2, 46px); gap: 4px; }
 .ql-pick a { display: flex; align-items: center; justify-content: center; height: 22px; border: 1px solid #c9d4e6; border-radius: 4px; font-size: 11px; font-weight: 700; color: #5b6b82; text-decoration: none; background: #fff; }
@@ -200,7 +201,7 @@ export default async function LabelsPage({ searchParams }) {
                   </div>
                 )}
                 <div className="muted" style={{ fontSize: ".82rem", marginTop: 6 }}>
-                  Labels print on Avery 5163 / 8163 sheets (4&Prime; &times; 2&Prime;, 10 per page). In the print window choose <b>Scale: 100%</b> and <b>Margins: Default</b>.
+                  Labels print on Avery 18163 / 5163 / 8163 sheets (4&Prime; &times; 2&Prime;, 10 per page). In the print window choose <b>Scale: 100%</b> and <b>Margins: Default</b>.
                 </div>
               </div>
               <div>
