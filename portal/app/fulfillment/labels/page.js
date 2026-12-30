@@ -7,6 +7,7 @@ import { cocPublicUrl } from "@/lib/coc";
 import { mintLabels, deleteBatch } from "@/app/actions/labels";
 import ConfirmButton from "@/components/ConfirmButton";
 import PrintButton from "./PrintButton";
+import LabelNudge from "./LabelNudge";
 import { ensureKitTypeSeeds } from "@/lib/kitSeeds";
 
 export const dynamic = "force-dynamic";
@@ -27,18 +28,21 @@ const PRINT_CSS = `
    0.5in top/bottom margin, 0.15625in sides, 0.1875in gap between columns, no gap between rows). */
 .ql-sheet { display: grid; grid-template-columns: repeat(2, 4in); column-gap: 0.1875in; row-gap: 0.18in; margin-top: 18px; justify-content: start; }
 .ql-label {
-  width: 4in; height: 2in; box-sizing: border-box; border: 0.025in solid #000000; border-radius: 0.1in;
-  overflow: hidden; background: #fff; color: #000000; font-family: Arial, Helvetica, sans-serif;
-  display: flex; flex-direction: column; break-inside: avoid; page-break-inside: avoid;
+  width: 4in; height: 2in; box-sizing: border-box; padding: 0.07in; border: 1px dashed #c9d4e6; border-radius: 0.1in;
+  background: #fff; color: #000000; font-family: Arial, Helvetica, sans-serif;
+  break-inside: avoid; page-break-inside: avoid;
   -webkit-print-color-adjust: exact; print-color-adjust: exact;
 }
-.ql-ban { background: #000000; height: 0.42in; flex: none; display: flex; align-items: center; justify-content: center; }
-.ql-ban img { height: 0.32in; width: auto; display: block; }
-.ql-body { flex: 1; display: grid; grid-template-columns: 1.08in 1fr 1.08in; align-items: center; gap: 0.06in; padding: 0.07in 0.1in 0.08in; }
+/* The black frame sits 0.07in inside the label edge, so small printer shifts don't push it off the label. */
+.ql-frame { height: 100%; box-sizing: border-box; border: 0.02in solid #000000; border-radius: 0.08in; overflow: hidden;
+  display: flex; flex-direction: column; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.ql-ban { background: #000000; height: 0.38in; flex: none; display: flex; align-items: center; justify-content: center; }
+.ql-ban img { height: 0.29in; width: auto; display: block; }
+.ql-body { flex: 1; display: grid; grid-template-columns: 1.02in 1fr 1.02in; align-items: center; gap: 0.05in; padding: 0.04in 0.07in 0.05in; }
 .ql-col { text-align: center; }
 .ql-tab { display: block; font-size: 7pt; font-weight: 700; color: #1565d8; line-height: 1.1; }
 .ql-tab.lab { color: #000000; }
-.ql-col img { width: 0.9in; height: 0.9in; display: block; margin: 0.03in auto 0.02in; }
+.ql-col img { width: 0.86in; height: 0.86in; display: block; margin: 0.03in auto 0.02in; }
 .ql-sub { font-size: 7.5pt; font-weight: 700; line-height: 1.1; }
 .ql-sub.reg { color: #1565d8; }
 .ql-sub.coc { color: #000000; }
@@ -70,7 +74,9 @@ const PRINT_CSS = `
   .page { padding: 0 !important; }
   .page .wrap { max-width: none !important; padding: 0 !important; margin: 0 !important; }
   .ql-sheet { margin: 0; row-gap: 0; }
-  .ql-label { border-color: #000000; }
+  .ql-label { border-color: transparent; }
+  /* Printer alignment nudge (set on the page, saved in this browser). */
+  .ql-sheet { transform: translate(var(--ql-nx, 0in), var(--ql-ny, 0in)); }
   .ql-label.ql-blank { background: none; color: transparent; border-color: transparent; }
   header, .hdr { display: none !important; }
 }
@@ -217,6 +223,7 @@ export default async function LabelsPage({ searchParams }) {
                 </div>
                 <div className="muted" style={{ fontSize: ".75rem", marginTop: 4, maxWidth: 110 }}>Click the first empty spot on your sheet.</div>
               </div>
+              <LabelNudge />
               <div style={{ display: "flex", gap: 8 }}>
                 <PrintButton />
                 <a className="btn btn-ghost" href="/fulfillment/labels">+ New batch</a>
@@ -232,6 +239,7 @@ export default async function LabelsPage({ searchParams }) {
             ))}
             {labels.map((l) => (
               <div className="ql-label" key={l.sampleId}>
+               <div className="ql-frame">
                 <div className="ql-ban">
                   <img src={LOGO} alt="Sacred Sampling Solutions" />
                 </div>
@@ -262,6 +270,7 @@ export default async function LabelsPage({ searchParams }) {
                     <div className="ql-sub coc">Chain of Custody</div>
                   </div>
                 </div>
+               </div>
               </div>
             ))}
           </div>
